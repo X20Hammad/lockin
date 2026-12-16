@@ -1,6 +1,6 @@
 // Light and dark ThemeData configurations for Material 3.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_constants.dart';
 import 'app_colors.dart';

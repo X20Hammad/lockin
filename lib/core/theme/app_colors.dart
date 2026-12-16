@@ -1,6 +1,6 @@
 // Central color definitions for both light and dark themes.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Central repository of palette colors used to construct application themes.
 abstract final class AppColors {
