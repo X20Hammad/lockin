@@ -199,6 +199,20 @@ void main() {
     );
     expect(await categories.getById('first'), isNull);
   });
+
+  test('clearForCommitment removes every dated completion', () async {
+    await commitments.create(draft());
+    await completions.record(
+      commitmentId: 'commitment',
+      date: CalendarDate(2025, 1, 1),
+    );
+    await completions.record(
+      commitmentId: 'commitment',
+      date: CalendarDate(2025, 1, 2),
+    );
+    await completions.clearForCommitment('commitment');
+    expect(await completions.getForCommitment('commitment'), isEmpty);
+  });
 }
 
 final class _FakeClock implements Clock {

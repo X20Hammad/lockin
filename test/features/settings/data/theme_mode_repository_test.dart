@@ -1,6 +1,6 @@
 // Unit tests for ThemeModeRepository persistence operations.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lockin/core/constants/app_constants.dart';
 import 'package:lockin/features/settings/data/theme_mode_repository.dart';

@@ -18,6 +18,9 @@ abstract interface class CompletionRepository {
   /// Removes the record for a commitment and day.
   Future<void> remove(String commitmentId, CalendarDate date);
 
+  /// Removes every dated record for a commitment.
+  Future<void> clearForCommitment(String commitmentId);
+
   /// Gets a commitment's records ordered by date, optionally bounded inclusively.
   Future<List<Completion>> getForCommitment(
     String commitmentId, {

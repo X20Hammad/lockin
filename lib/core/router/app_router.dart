@@ -5,15 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/habits/presentation/habits_screen.dart';
+import '../../features/habits/presentation/habit_form_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/stats/presentation/stats_screen.dart';
 import '../../features/tasks/presentation/tasks_screen.dart';
+import '../../features/tasks/presentation/task_form_screen.dart';
 import '../../features/today/presentation/today_screen.dart';
+import '../../features/focus/presentation/focus_screen.dart';
+import '../../features/weekly_review/presentation/weekly_review_screen.dart';
 import 'route_names.dart';
 
-final GlobalKey<NavigatorState> _rootNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'root');
+final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'root',
+);
 
 /// Provider exposing the application's central [GoRouter] configuration.
 final routerProvider = Provider<GoRouter>((ref) {
@@ -32,9 +37,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.today,
                 name: RouteNames.today,
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: TodayScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: TodayScreen()),
                 routes: const [
                   // Nested routes under Today will be added here in future modules
                 ],
@@ -47,11 +51,22 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.tasks,
                 name: RouteNames.tasks,
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: TasksScreen(),
-                ),
-                routes: const [
-                  // Nested routes under Tasks (e.g. /tasks/new, /tasks/:id) will be added here in future modules
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: TasksScreen()),
+                routes: [
+                  GoRoute(
+                    path: RoutePaths.taskNew,
+                    name: RouteNames.taskNew,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) => const TaskFormScreen(),
+                  ),
+                  GoRoute(
+                    path: RoutePaths.taskId,
+                    name: RouteNames.taskEdit,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) =>
+                        TaskFormScreen(taskId: state.pathParameters['id']),
+                  ),
                 ],
               ),
             ],
@@ -62,11 +77,22 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.habits,
                 name: RouteNames.habits,
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: HabitsScreen(),
-                ),
-                routes: const [
-                  // Nested routes under Habits (e.g. /habits/new, /habits/:id) will be added here in future modules
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: HabitsScreen()),
+                routes: [
+                  GoRoute(
+                    path: RoutePaths.habitNewPath,
+                    name: RouteNames.habitNew,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) => const HabitFormScreen(),
+                  ),
+                  GoRoute(
+                    path: RoutePaths.habitId,
+                    name: RouteNames.habitEdit,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) =>
+                        HabitFormScreen(habitId: state.pathParameters['id']),
+                  ),
                 ],
               ),
             ],
@@ -77,9 +103,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.stats,
                 name: RouteNames.stats,
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: StatsScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: StatsScreen()),
                 routes: const [
                   // Nested routes under Stats will be added here in future modules
                 ],
@@ -92,9 +117,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.settings,
                 name: RouteNames.settings,
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: SettingsScreen(),
-                ),
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage(child: SettingsScreen()),
                 routes: const [
                   // Nested routes under Settings will be added here in future modules
                 ],
@@ -102,6 +126,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: RoutePaths.focus,
+        name: RouteNames.focus,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) =>
+            FocusScreen(taskId: state.uri.queryParameters['taskId']),
+      ),
+      GoRoute(
+        path: RoutePaths.weeklyReview,
+        name: RouteNames.weeklyReview,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const WeeklyReviewScreen(),
       ),
     ],
   );

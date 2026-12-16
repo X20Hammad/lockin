@@ -79,6 +79,15 @@ final class DriftCompletionRepository implements CompletionRepository {
     });
   }
 
+  @override
+  Future<void> clearForCommitment(String commitmentId) async {
+    await database.transaction(() async {
+      await (database.delete(database.completions)
+            ..where((row) => row.commitmentId.equals(commitmentId)))
+          .go();
+    });
+  }
+
   Expression<bool> _range(
     GeneratedColumn<String> column,
     CalendarDate? from,

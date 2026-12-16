@@ -30,8 +30,6 @@ abstract final class AppConstants {
   static const double iconSmall = 16.0;
   static const double iconMedium = 24.0;
   static const double iconLarge = 32.0;
-  static const double placeholderIconSize = 64.0;
-
   // Component heights
   static const double navigationBarHeight = 68.0;
 
