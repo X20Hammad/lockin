@@ -1,6 +1,6 @@
 // Typography scale and text styles for the application.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Text theme definitions offering a disciplined, clear hierarchy.
 abstract final class AppTextStyles {

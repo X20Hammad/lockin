@@ -1,6 +1,6 @@
 // Main scaffold and indexed navigation shell hosting bottom navigation tabs.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 /// Navigation shell wrapping the top-level feature tabs in a Material 3 Scaffold.

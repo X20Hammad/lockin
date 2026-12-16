@@ -1,0 +1,90 @@
+// Drift database schema, migrations, and SQLite connection setup.
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+import '../domain/enums.dart';
+import 'converters/calendar_date_converter.dart';
+import 'tables/categories.dart';
+import 'tables/commitments.dart';
+import 'tables/completions.dart';
+import 'tables/daily_top_three.dart';
+import 'tables/reminders.dart';
+import 'tables/focus_sessions.dart';
+import 'tables/weekly_reviews.dart';
+import 'tables/weekly_priorities.dart';
+part 'app_database.g.dart';
+
+/// Local database for commitments, completion history, priorities, reminders, and focus sessions.
+@DriftDatabase(
+  tables: [
+    Categories,
+    Commitments,
+    Completions,
+    DailyTopThree,
+    Reminders,
+    FocusSessions,
+    WeeklyReviews,
+    WeeklyPriorities,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  List<TypeConverter<dynamic, dynamic>> get typeConverters => [
+    const CalendarDateConverter(),
+  ];
+
+  /// Opens the persistent production database.
+  AppDatabase() : super(driftDatabase(name: 'lockin'));
+
+  /// Opens a database using a caller-supplied executor, commonly in-memory.
+  AppDatabase.forExecutor(super.executor);
+
+  @override
+  int get schemaVersion => 7;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _createIndexes();
+      await _createFocusIndex();
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(dailyTopThree);
+      if (from < 3) await m.createTable(reminders);
+      if (from < 4) {
+        await m.createTable(focusSessions);
+        await _createFocusIndex();
+      }
+      if (from < 5) await m.createTable(weeklyReviews);
+      if (from < 6) await m.createTable(weeklyPriorities);
+      if (from >= 4 && from < 7) {
+        await m.addColumn(focusSessions, focusSessions.taskTitle);
+        await customStatement(
+          'UPDATE focus_sessions SET task_title = (SELECT title FROM commitments WHERE commitments.id = focus_sessions.commitment_id) WHERE commitment_id IS NOT NULL',
+        );
+      }
+    },
+  );
+
+  Future<void> _createIndexes() async {
+    await customStatement(
+      'CREATE INDEX commitments_category_id ON commitments (category_id)',
+    );
+    await customStatement(
+      'CREATE INDEX commitments_type_status ON commitments (type, status)',
+    );
+    await customStatement(
+      'CREATE INDEX completions_date ON completions (date)',
+    );
+  }
+
+  Future<void> _createFocusIndex() async {
+    await customStatement(
+      "CREATE UNIQUE INDEX focus_single_active ON focus_sessions ((1)) WHERE status IN ('running', 'paused')",
+    );
+  }
+}

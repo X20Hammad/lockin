@@ -1,6 +1,6 @@
 // Central color definitions for both light and dark themes.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Central repository of palette colors used to construct application themes.
 abstract final class AppColors {
@@ -38,4 +38,33 @@ abstract final class AppColors {
   static const Color darkOnSurfaceVariant = Color(0xFFA1A3B5);
   static const Color darkOutline = Color(0xFF3B3B4E);
   static const Color darkOutlineVariant = Color(0xFF2D2D3D);
+
+  /// Accessible preset category colors, selected by users when editing categories.
+  static const List<Color> categoryPalette = [
+    Color(0xFF5B4BDB),
+    Color(0xFF006D77),
+    Color(0xFFB45309),
+    Color(0xFFB4235A),
+    Color(0xFF287D3C),
+    Color(0xFF2366A8),
+    Color(0xFF7952A8),
+    Color(0xFF9A6700),
+    Color(0xFFB54708),
+    Color(0xFF4B5563),
+  ];
+
+  /// Priority colors used with text and icons, never as the only status cue.
+  static const Color priorityLow = Color(0xFF287D3C);
+
+  /// Medium priority color.
+  static const Color priorityMedium = Color(0xFFB45309);
+
+  /// High priority color.
+  static const Color priorityHigh = Color(0xFFB42318);
+  /// Low priority accent with contrast on dark surfaces.
+  static const Color darkPriorityLow = Color(0xFF73D695);
+  /// Medium priority accent with contrast on dark surfaces.
+  static const Color darkPriorityMedium = Color(0xFFFFC477);
+  /// High priority accent with contrast on dark surfaces.
+  static const Color darkPriorityHigh = Color(0xFFFF8A80);
 }

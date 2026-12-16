@@ -1,17 +1,22 @@
-# lockin
+# Lockin
 
-A new Flutter project.
+Lockin is an offline-first Flutter app for managing tasks, recurring habits, daily priorities, focus sessions, reminders, and weekly reflection.
 
-## Getting Started
+## Project structure
 
-This project is a starting point for a Flutter application.
+- `lib/core/` contains shared domain types, Drift storage, routing, themes, and providers.
+- `lib/features/` contains the task, habit, Today, reminder, focus, stats, weekly review, and settings features.
+- `android/` and `ios/` contain the native app configuration.
 
-A few resources to get you started if this is your first Flutter project:
+## Local development
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Install Flutter and the platform tooling for the device you plan to use, then run:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter pub get
+flutter run
+```
+
+The local Drift database is named `lockin`. Schema changes must use additive migrations and regenerate `lib/core/database/app_database.g.dart` with build_runner.
+
+Notifications require OS permission. Android release signing must be configured with a release keystore before publishing.
