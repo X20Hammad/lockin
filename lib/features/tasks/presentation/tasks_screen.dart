@@ -10,6 +10,7 @@ import '../../../core/domain/exceptions.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../categories/application/categories_providers.dart';
 import '../application/tasks_providers.dart';
 import '../domain/task_grouping.dart';
@@ -33,7 +34,11 @@ class TasksScreen extends ConsumerWidget {
         query.sort == TaskSort.dueDate;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tasks'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [LockinEyebrow('Mission control'), Text('Tasks')],
+        ),
         actions: [
           PopupMenuButton<TaskSort>(
             tooltip: 'Sort tasks',
@@ -177,7 +182,19 @@ class TasksScreen extends ConsumerWidget {
 
   Widget _tile(BuildContext context, WidgetRef ref, item, today) =>
       AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.015, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
         child: TaskTile(
           key: ValueKey('${item.commitment.id}-${item.isCompleted}'),
           item: item,

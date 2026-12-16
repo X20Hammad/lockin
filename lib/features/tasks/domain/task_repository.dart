@@ -32,6 +32,9 @@ abstract interface class TaskRepository {
   /// Marks a task complete or open.
   Future<void> setCompleted(String taskId, bool completed);
 
+  /// Archives a task while preserving its completion history.
+  Future<void> archive(String taskId);
+
   /// Deletes a task.
   Future<void> delete(String taskId);
 }

@@ -292,6 +292,33 @@ final class DriftTaskRepository implements TaskRepository {
   }
 
   @override
+  Future<void> archive(String taskId) async {
+    await database.transaction(() async {
+      final changed = await (database.update(
+        database.commitments,
+      )..where(
+        (row) =>
+            row.id.equals(taskId) &
+            row.type.equals(CommitmentType.task.name),
+      )).write(
+        CommitmentsCompanion(
+          status: const Value(CommitmentStatus.archived),
+          updatedAt: Value(clock.now().toUtc()),
+        ),
+      );
+      if (changed == 0) throw const NotFoundException('Task not found.');
+      await (database.delete(database.dailyTopThree)
+            ..where((row) => row.commitmentId.equals(taskId)))
+          .go();
+    });
+    try {
+      await reminders?.disable(taskId);
+    } catch (_) {
+      /* Archived tasks are excluded when reminder schedules are restored. */
+    }
+  }
+
+  @override
   Future<void> delete(String taskId) async {
     try {
       await reminders?.remove(taskId);

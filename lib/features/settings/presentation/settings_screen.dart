@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../application/theme_mode_controller.dart';
 
 /// Settings screen providing configuration for appearance and application details.
@@ -19,7 +20,11 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [LockinEyebrow('Personalize'), Text('Settings')],
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -28,20 +33,7 @@ class SettingsScreen extends ConsumerWidget {
             vertical: AppConstants.spacing20,
           ),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spacing4,
-                vertical: AppConstants.spacing8,
-              ),
-              child: Text(
-                'APPEARANCE',
-                style: textTheme.labelMedium?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                ),
-              ),
-            ),
+            const LockinSectionHeading(title: 'Appearance', eyebrow: 'Interface'),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spacing16),
@@ -79,10 +71,27 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ],
                         selected: {currentThemeMode},
-                        onSelectionChanged: (Set<ThemeMode> selection) {
-                          ref
-                              .read(themeModeControllerProvider.notifier)
-                              .setThemeMode(selection.first);
+                        onSelectionChanged: (Set<ThemeMode> selection) async {
+                          try {
+                            final saved = await ref
+                                .read(themeModeControllerProvider.notifier)
+                                .setThemeMode(selection.first);
+                            if (!saved && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Could not save the theme preference.'),
+                                ),
+                              );
+                            }
+                          } on Exception {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Could not save the theme preference.'),
+                                ),
+                              );
+                            }
+                          }
                         },
                       ),
                     ),
@@ -91,20 +100,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppConstants.spacing32),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spacing4,
-                vertical: AppConstants.spacing8,
-              ),
-              child: Text(
-                'ABOUT',
-                style: textTheme.labelMedium?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                ),
-              ),
-            ),
+            const LockinSectionHeading(title: 'About', eyebrow: 'Lockin'),
             Card(
               child: ListTile(
                 leading: Container(

@@ -12,11 +12,13 @@ import '../../../core/domain/exceptions.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/utils/date_labels.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../../reminders/application/reminder_providers.dart';
 import '../../reminders/data/local_notification_service.dart';
 import '../application/task_form_controller.dart';
+import '../application/tasks_providers.dart';
 import '../domain/task_item.dart';
 
 /// Full-screen task editor.
@@ -283,6 +285,35 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     }
   }
 
+  Future<void> _archive() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Archive task?'),
+        content: const Text(
+          'The task will leave your active lists. Its history will remain saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Archive'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(taskRepositoryProvider).archive(widget.taskId!);
+      if (mounted) context.pop();
+    } on Exception {
+      if (mounted) setState(() => _error = 'Could not archive this task.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
@@ -311,7 +342,14 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.taskId == null ? 'New task' : 'Edit task'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LockinEyebrow('Mission control'),
+              Text(widget.taskId == null ? 'New task' : 'Edit task'),
+            ],
+          ),
           leading: IconButton(
             tooltip: 'Back',
             onPressed: () async {
@@ -323,6 +361,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             if (widget.taskId != null)
               PopupMenuButton<String>(
                 itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'archive',
+                    child: Text('Archive task'),
+                  ),
                   PopupMenuItem(
                     value: 'completion',
                     child: Text(
@@ -337,7 +379,9 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   ),
                 ],
                 onSelected: (value) async {
-                  if (value == 'delete')
+                  if (value == 'archive') {
+                    await _archive();
+                  } else if (value == 'delete')
                     await _delete();
                   else {
                     try {

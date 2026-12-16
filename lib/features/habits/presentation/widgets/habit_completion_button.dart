@@ -31,7 +31,12 @@ class HabitCompletionButton extends StatelessWidget {
       ),
       Semantics(
         label: '$count of $target repetitions',
-        child: Text('$count / $target'),
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          child: Text('$count / $target', key: ValueKey(count)),
+        ),
       ),
       IconButton(
         tooltip: 'Increase completion count',

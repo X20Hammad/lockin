@@ -131,14 +131,50 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.focus,
         name: RouteNames.focus,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) =>
-            FocusScreen(taskId: state.uri.queryParameters['taskId']),
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: FocusScreen(taskId: state.uri.queryParameters['taskId']),
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            if (MediaQuery.disableAnimationsOf(context)) return child;
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.025),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
       GoRoute(
         path: RoutePaths.weeklyReview,
         name: RouteNames.weeklyReview,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const WeeklyReviewScreen(),
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: const WeeklyReviewScreen(),
+          transitionDuration: const Duration(milliseconds: 240),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            if (MediaQuery.disableAnimationsOf(context)) return child;
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              ),
+              child: child,
+            );
+          },
+        ),
       ),
     ],
   );

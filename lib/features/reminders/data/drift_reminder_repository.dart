@@ -43,6 +43,11 @@ final class DriftReminderRepository implements ReminderRepository {
 
   @override
   Future<Reminder> saveTaskReminder(String taskId, DateTime scheduledAt) async {
+    if (!notifications.supportsScheduledNotifications) {
+      throw const ValidationException(
+        'Scheduled reminders are not supported on this platform.',
+      );
+    }
     final instant = scheduledAt.toUtc();
     if (!instant.isAfter(clock.now().toUtc()))
       throw const ValidationException('Choose a reminder time in the future.');
@@ -62,6 +67,11 @@ final class DriftReminderRepository implements ReminderRepository {
     int hour,
     int minute,
   ) async {
+    if (!notifications.supportsScheduledNotifications) {
+      throw const ValidationException(
+        'Scheduled reminders are not supported on this platform.',
+      );
+    }
     if (hour < 0 || hour > 23 || minute < 0 || minute > 59)
       throw const ValidationException('Choose a valid reminder time.');
     await _assertCommitment(habitId, CommitmentType.habit);
@@ -154,6 +164,7 @@ final class DriftReminderRepository implements ReminderRepository {
 
   @override
   Future<void> refreshForCommitment(String id) async {
+    if (!notifications.supportsScheduledNotifications) return;
     final reminder = await getForCommitment(id);
     if (reminder == null) return;
     final prefix = 'reminder:${reminder.id}:';
@@ -275,6 +286,7 @@ final class DriftReminderRepository implements ReminderRepository {
 
   @override
   Future<void> restoreAll() async {
+    if (!notifications.supportsScheduledNotifications) return;
     await notifications.initialize();
     await notifications.refreshTimezone();
     await notifications.cancelPayload('reminder:');

@@ -17,11 +17,17 @@ class ThemeModeController extends Notifier<ThemeMode> {
   }
 
   /// Updates active theme mode and persists choice to storage.
-  Future<void> setThemeMode(ThemeMode mode) async {
-    if (state == mode) {
-      return;
+  Future<bool> setThemeMode(ThemeMode mode) async {
+    if (state == mode) return true;
+    try {
+      final saved = await ref
+          .read(themeModeRepositoryProvider)
+          .setThemeMode(mode);
+      if (!saved) return false;
+      state = mode;
+      return true;
+    } catch (_) {
+      return false;
     }
-    state = mode;
-    await ref.read(themeModeRepositoryProvider).setThemeMode(mode);
   }
 }

@@ -183,7 +183,7 @@ final class FocusController extends Notifier<FocusControllerState> {
   }
 
   Future<void> _scheduleCompletion(FocusSession session) async {
-    if (session.endsAt == null) return;
+    if (!_notifications.supportsScheduledNotifications || session.endsAt == null) return;
     await _notifications.schedule(
       id: _notifications.notificationId('focus:${session.id}'),
       at: session.endsAt!,

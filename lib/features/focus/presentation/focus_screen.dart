@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers/clock_provider.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../reminders/application/reminder_providers.dart';
 import '../application/focus_controller.dart';
 import '../application/focus_providers.dart';
@@ -144,7 +145,11 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         session?.remainingSeconds(ref.watch(clockProvider).now()) ?? 0;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Focus'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [LockinEyebrow('Immersive timer'), Text('Focus')],
+        ),
         leading: IconButton(
           tooltip: 'Close focus screen',
           onPressed: () => context.pop(),
@@ -156,74 +161,94 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           key: const PageStorageKey('focus-screen'),
           padding: const EdgeInsets.all(AppConstants.spacing24),
           children: [
-            const SizedBox(height: 12),
             if (active || session?.status == FocusSessionStatus.completed)
-              Center(
-                child: FocusTimerDisplay(
-                  remainingSeconds: active ? remaining : 0,
-                  totalSeconds: session!.plannedDurationSeconds,
+              LockinPanel(
+                accent: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.spacing16,
+                  vertical: AppConstants.spacing24,
+                ),
+                child: Column(
+                  children: [
+                    const LockinEyebrow('Deep work mode'),
+                    const SizedBox(height: AppConstants.spacing8),
+                    FocusTimerDisplay(
+                      remainingSeconds: active ? remaining : 0,
+                      totalSeconds: session!.plannedDurationSeconds,
+                    ),
+                    if (active) ...[
+                      const SizedBox(height: AppConstants.spacing8),
+                      Text(
+                        session.taskTitle ?? 'General focus',
+                        style: Theme.of(context).textTheme.titleLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppConstants.spacing4),
+                      Text(
+                        session.status == FocusSessionStatus.paused
+                            ? 'Session paused'
+                            : 'Stay with this task.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            if (active) ...[
-              const SizedBox(height: 20),
-              Center(
-                child: Text(
-                  session!.taskTitle ?? 'General focus',
-                  style: Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              Center(
-                child: Text(
-                  session.status == FocusSessionStatus.paused
-                      ? 'Paused'
-                      : 'Stay with this task.',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ],
             if (session?.status == FocusSessionStatus.completed ||
                 session?.status == FocusSessionStatus.cancelled) ...[
+              const SizedBox(height: AppConstants.spacing16),
               FocusSessionSummary(session: session!),
-              const SizedBox(height: 24),
             ],
             if (!active) ...[
               if (session == null ||
                   session.status == FocusSessionStatus.cancelled)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Choose a task or begin a general focus session.',
-                    ),
-                  ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppConstants.spacing16),
+                  child: LockinEyebrow('Choose your next session'),
                 ),
-              FocusTaskSelector(
-                selectedId: _taskId,
-                enabled: !active,
-                onSelected: (id) => setState(() => _taskId = id),
-              ),
-              const SizedBox(height: 20),
-              FocusDurationSelector(
-                minutes: _minutes,
-                customController: _customDuration,
-                enabled: !active,
-                onSelected: (value) => setState(() {
-                  _minutes = value;
-                  _customDuration.clear();
-                }),
+              LockinPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FocusTaskSelector(
+                      selectedId: _taskId,
+                      enabled: !active,
+                      onSelected: (id) => setState(() => _taskId = id),
+                    ),
+                    const SizedBox(height: AppConstants.spacing20),
+                    FocusDurationSelector(
+                      minutes: _minutes,
+                      customController: _customDuration,
+                      enabled: !active,
+                      onSelected: (value) => setState(() {
+                        _minutes = value;
+                        _customDuration.clear();
+                      }),
+                    ),
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: 24),
             Center(
-              child: FocusControls(
-                session: session,
-                busy: _busy,
-                onStart: _start,
-                onPause: controller.pause,
-                onResume: controller.resume,
-                onFinish: controller.finish,
-                onCancel: () => _cancel(controller),
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(scale: animation, child: child),
+                ),
+                child: FocusControls(
+                  key: ValueKey(session?.status),
+                  session: session,
+                  busy: _busy,
+                  onStart: _start,
+                  onPause: controller.pause,
+                  onResume: controller.resume,
+                  onFinish: controller.finish,
+                  onCancel: () => _cancel(controller),
+                ),
               ),
             ),
             if (_error != null || state.error != null)
@@ -236,16 +261,16 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                 ),
               ),
             const SizedBox(height: 28),
-            Text(
-              'Recent sessions',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            const LockinSectionHeading(title: 'Recent sessions', eyebrow: 'History'),
             ref
                 .watch(focusHistoryProvider)
                 .when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (_, _) =>
-                      const Text('Session history could not load.'),
+                  error: (_, _) => TextButton.icon(
+                    onPressed: () => ref.invalidate(focusHistoryProvider),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Session history could not load. Retry'),
+                  ),
                   data: (sessions) => sessions.isEmpty
                       ? const Padding(
                           padding: EdgeInsets.only(top: 8),

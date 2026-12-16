@@ -11,27 +11,27 @@ abstract final class AppTextStyles {
   }) {
     return TextTheme(
       headlineLarge: TextStyle(
-        fontSize: 32.0,
+        fontSize: 34.0,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+        letterSpacing: -1.1,
         color: textColor,
       ),
       headlineMedium: TextStyle(
-        fontSize: 26.0,
+        fontSize: 28.0,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
+        letterSpacing: -0.7,
         color: textColor,
       ),
       headlineSmall: TextStyle(
-        fontSize: 22.0,
+        fontSize: 23.0,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: -0.4,
         color: textColor,
       ),
       titleLarge: TextStyle(
         fontSize: 18.0,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
+        letterSpacing: -0.25,
         color: textColor,
       ),
       titleMedium: TextStyle(
@@ -49,13 +49,13 @@ abstract final class AppTextStyles {
       bodyLarge: TextStyle(
         fontSize: 16.0,
         fontWeight: FontWeight.w400,
-        letterSpacing: 0.2,
+        letterSpacing: 0.05,
         color: textColor,
       ),
       bodyMedium: TextStyle(
         fontSize: 14.0,
         fontWeight: FontWeight.w400,
-        letterSpacing: 0.2,
+        letterSpacing: 0.05,
         color: secondaryColor,
       ),
       bodySmall: TextStyle(

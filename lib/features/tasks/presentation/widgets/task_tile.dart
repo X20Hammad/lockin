@@ -88,6 +88,23 @@ class TaskTile extends StatelessWidget {
         ),
         child: Row(
           children: [
+            const SizedBox(width: AppConstants.spacing8),
+            AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              width: 3,
+              height: 42,
+              decoration: BoxDecoration(
+                color: completed
+                    ? theme.colorScheme.outlineVariant
+                    : item.isOverdue(today)
+                    ? theme.colorScheme.error
+                    : color ?? theme.colorScheme.primary.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(AppConstants.radius8),
+              ),
+            ),
+            const SizedBox(width: AppConstants.spacing4),
             Semantics(
               label: completed
                   ? 'Mark ${item.commitment.title} open'

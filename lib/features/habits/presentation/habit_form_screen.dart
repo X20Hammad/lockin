@@ -13,6 +13,7 @@ import '../../../core/providers/today_provider.dart';
 import '../../reminders/application/reminder_providers.dart';
 import '../../reminders/data/local_notification_service.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../application/habit_form_controller.dart';
 import '../application/habits_providers.dart';
@@ -373,7 +374,14 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.habitId == null ? 'New habit' : 'Habit details'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LockinEyebrow('Consistency system'),
+              Text(widget.habitId == null ? 'New habit' : 'Habit details'),
+            ],
+          ),
           leading: IconButton(
             tooltip: 'Back',
             onPressed: _confirmDiscard,

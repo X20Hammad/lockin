@@ -7,6 +7,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/domain/calendar_date.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/widgets/lockin_components.dart';
+import '../../habits/application/habits_providers.dart';
 import '../application/stats_providers.dart';
 import '../domain/stats_period.dart';
 import '../domain/stats_snapshot.dart';
@@ -23,10 +25,21 @@ class StatsScreen extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final data = ref.watch(statsSnapshotProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Stats')),
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [LockinEyebrow('Performance analytics'), Text('Stats')],
+        ),
+      ),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: TextButton.icon(onPressed: () => ref.invalidate(statsSnapshotProvider), icon: const Icon(Icons.refresh), label: const Text('Statistics could not load. Retry'))),
+        error: (error, _) => Center(child: TextButton.icon(onPressed: () {
+          ref.invalidate(statsCommitmentsProvider);
+          ref.invalidate(statsCompletionsProvider);
+          ref.invalidate(activeHabitsProvider);
+          ref.invalidate(statsSnapshotProvider);
+        }, icon: const Icon(Icons.refresh), label: const Text('Statistics could not load. Retry'))),
         data: (snapshot) => ListView(
           key: const PageStorageKey('stats-dashboard'),
           padding: const EdgeInsets.only(bottom: AppConstants.spacing24),
@@ -85,7 +98,32 @@ class _OverviewValue extends StatelessWidget {
   const _OverviewValue({required this.label, required this.value, this.detail});
   final String label; final String value; final String? detail;
   @override
-  Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(AppConstants.spacing12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [Text(label, style: Theme.of(context).textTheme.bodySmall), const SizedBox(height: AppConstants.spacing4), Text(value, style: Theme.of(context).textTheme.titleLarge), if (detail != null) Text(detail!, style: Theme.of(context).textTheme.labelSmall)])));
+  Widget build(BuildContext context) => LockinPanel(
+    accent: label == 'Overall completion',
+    padding: const EdgeInsets.all(AppConstants.spacing12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: AppConstants.spacing4),
+        AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(animation),
+              child: child,
+            ),
+          ),
+          child: Text(value, key: ValueKey(value), style: Theme.of(context).textTheme.titleLarge),
+        ),
+        if (detail != null) Text(detail!, style: Theme.of(context).textTheme.labelSmall),
+      ],
+    ),
+  );
 }
 
 class _MetricCard extends StatelessWidget {
@@ -123,11 +161,25 @@ class _Trend extends StatelessWidget {
                       children: [
                         Tooltip(
                           message: '${snapshot.dailyTrend[index].date.format()}: ${values[index]} ${habits ? 'habit days' : 'tasks'}',
-                          child: Container(
-                            height: 72 * values[index] / maxValue,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 72 * values[index] / maxValue),
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 520),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, height, _) => Container(
+                              height: height,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: [
+                                    Theme.of(context).colorScheme.primary,
+                                    Theme.of(context).colorScheme.secondary,
+                                  ],
+                                ),
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                              ),
                             ),
                           ),
                         ),
@@ -139,10 +191,16 @@ class _Trend extends StatelessWidget {
                 ),
             ],
           );
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: AppConstants.spacing16, vertical: AppConstants.spacing4),
-      child: Padding(padding: const EdgeInsets.all(AppConstants.spacing12), child: content),
-    );
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing16, vertical: AppConstants.spacing4),
+    child: LockinPanel(
+      padding: const EdgeInsets.all(AppConstants.spacing12),
+      child: SizedBox(
+        height: 100,
+        child: content,
+      ),
+    ),
+  );
   }
   String _weekday(CalendarDate date) => const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][date.weekday - 1];
 }
@@ -180,11 +238,37 @@ class _HeatCell extends StatelessWidget {
     return InkWell(
       onTap: inRange ? () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${date.format()} · $count completed activities'))) : null,
       borderRadius: BorderRadius.circular(2),
-      child: Semantics(label: '${date.format()}, $count completed activities', button: inRange, child: Container(width: _Heatmap._cell, height: _Heatmap._cell, margin: const EdgeInsets.only(bottom: _Heatmap._gap), decoration: BoxDecoration(color: _heatColor(context, level, neutral, primary), borderRadius: BorderRadius.circular(2)))),
+      child: Semantics(
+        label: '${date.format()}, $count completed activities',
+        button: inRange,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          width: _Heatmap._cell,
+          height: _Heatmap._cell,
+          margin: const EdgeInsets.only(bottom: _Heatmap._gap),
+          decoration: BoxDecoration(
+            color: _heatColor(context, level, neutral, primary),
+            borderRadius: BorderRadius.circular(3),
+            border: count > 0
+                ? Border.all(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.25))
+                : null,
+          ),
+        ),
+      ),
     );
   }
 }
 
-Color _heatColor(BuildContext context, int level, Color neutral, Color primary) => level == 0 ? neutral : Color.lerp(neutral, primary, level / 4)!;
+Color _heatColor(BuildContext context, int level, Color neutral, Color primary) {
+  if (level == 0) return neutral;
+  final accent = Color.lerp(
+    primary,
+    Theme.of(context).colorScheme.secondary,
+    (level - 1) / 3,
+  )!;
+  return Color.lerp(neutral, accent, 0.36 + 0.2 * (level - 1))!;
+}
 
 String _streakLength(int days) => days >= 365 ? '365+ days' : '$days days';

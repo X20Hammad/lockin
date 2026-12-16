@@ -53,10 +53,26 @@ StatsSnapshot calculateStats({required List<Commitment> commitments, required Li
   }
   final completedHabits = habitDone.where((entry) => entry.$2 >= range.from && entry.$2 <= range.to).length;
   final activeHabitIds = commitments.where((item) => item.type == CommitmentType.habit && item.status == CommitmentStatus.active).map((item) => item.id).toSet();
-  final completedActiveHabits = habitDone.where((entry) => entry.$2 >= range.from && entry.$2 <= range.to && activeHabitIds.contains(entry.$1)).length;
+  final completedQuotaDaysByWeek = <(String, CalendarDate), int>{};
+  var completedActiveHabits = 0;
+  for (final entry in habitDone.where((entry) => entry.$2 >= range.from && entry.$2 <= range.to && activeHabitIds.contains(entry.$1))) {
+    final habit = byId[entry.$1]!;
+    if (habit.recurrence.type == RecurrenceType.timesPerWeek) {
+      final monday = entry.$2.addDays(1 - entry.$2.weekday);
+      completedQuotaDaysByWeek.update((habit.id, monday), (count) => count + 1, ifAbsent: () => 1);
+    } else {
+      completedActiveHabits++;
+    }
+  }
+  for (final entry in completedQuotaDaysByWeek.entries) {
+    final habit = byId[entry.key.$1]!;
+    final available = quotaDaysByWeek[entry.key] ?? 0;
+    final goal = (habit.recurrence.timesPerWeek ?? 0).clamp(0, available).toInt();
+    completedActiveHabits += entry.value.clamp(0, goal).toInt();
+  }
   final scheduledInRange = scheduled.length + quotaDaysByWeek.entries.fold<int>(0, (sum, entry) {
     final habit = byId[entry.key.$1]!;
-    return sum + (habit.recurrence.timesPerWeek ?? 0).clamp(0, entry.value);
+    return sum + (habit.recurrence.timesPerWeek ?? 0).clamp(0, entry.value).toInt();
   });
   final completedTasks = taskDoneIds.length;
   final taskDenominator = completedTasks + incomplete;

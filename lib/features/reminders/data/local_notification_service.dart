@@ -1,6 +1,7 @@
 // Initializes and schedules platform local notifications in the device timezone.
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -14,6 +15,9 @@ final class LocalNotificationService {
   bool _initialized = false;
   final Set<int> _pendingIds = {};
   static const _maxPendingNotifications = 60;
+
+  /// Whether this platform can deliver scheduled local notifications.
+  bool get supportsScheduledNotifications => !kIsWeb;
 
   /// Initializes the plugin and current IANA timezone without asking permission.
   Future<void> initialize() async {
@@ -72,7 +76,7 @@ final class LocalNotificationService {
           IOSFlutterLocalNotificationsPlugin
         >()
         ?.requestPermissions(alert: true, badge: true, sound: true);
-    return ios ?? true;
+    return ios ?? false;
   }
 
   /// Schedules one notification using a stable caller-supplied ID.
