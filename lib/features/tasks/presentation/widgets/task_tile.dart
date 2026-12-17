@@ -1,6 +1,7 @@
 // Task row with completion, category, due date, priority, and notes.
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/domain/calendar_date.dart';
@@ -8,9 +9,11 @@ import '../../../../core/domain/enums.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../domain/task_item.dart';
+import '../../../../../core/application/interaction_preferences.dart';
+import '../../../../../core/widgets/lockin_motion.dart';
 
 /// Task row with separate completion and edit tap targets.
-class TaskTile extends StatelessWidget {
+class TaskTile extends ConsumerWidget {
   /// Creates a task tile.
   const TaskTile({
     super.key,
@@ -41,7 +44,8 @@ class TaskTile extends StatelessWidget {
   final VoidCallback onFocus;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
     final completed = item.isCompleted;
     final due = item.commitment.dueDate;
     final theme = Theme.of(context);
@@ -116,7 +120,10 @@ class TaskTile extends StatelessWidget {
                 height: 56,
                 child: Checkbox(
                   value: completed,
-                  onChanged: (value) => onToggle(value ?? false),
+                  onChanged: (value) {
+                    lockinHaptic(enabled: haptics, success: value ?? false);
+                    onToggle(value ?? false);
+                  },
                 ),
               ),
             ),

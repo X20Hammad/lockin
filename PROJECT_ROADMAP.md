@@ -184,7 +184,7 @@ Firebase dependency or Firebase configuration is added.
 
 ### Module 9 --- Main app animation and interaction polish
 
-**Status:** Not started
+**Status:** Implemented; targeted test and Android debug build passed
 
 -   Consistent onboarding and authentication transitions.
 -   Task completion and list transitions.

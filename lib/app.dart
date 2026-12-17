@@ -10,6 +10,7 @@ import 'core/utils/notification_log.dart';
 import 'features/settings/application/theme_mode_controller.dart';
 import 'features/reminders/application/reminder_providers.dart';
 import 'features/focus/application/focus_providers.dart';
+import 'core/application/interaction_preferences.dart';
 
 /// Root widget of the Lockin application.
 class LockinApp extends ConsumerStatefulWidget {
@@ -92,15 +93,23 @@ class _LockinAppState extends ConsumerState<LockinApp>
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
+    final interactions = ref.watch(interactionPreferencesProvider);
 
-    return MaterialApp.router(
-      title: AppConstants.appName,
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: _messengerKey,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
-      routerConfig: router,
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations:
+            MediaQuery.disableAnimationsOf(context) ||
+            interactions.reduceMotion,
+      ),
+      child: MaterialApp.router(
+        title: AppConstants.appName,
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messengerKey,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        routerConfig: router,
+      ),
     );
   }
 }

@@ -33,6 +33,34 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
 );
 
+CustomTransitionPage<void> _lockinRoutePage({
+  required GoRouterState state,
+  required Widget child,
+}) => CustomTransitionPage<void>(
+  key: state.pageKey,
+  child: child,
+  transitionDuration: const Duration(milliseconds: 220),
+  reverseTransitionDuration: const Duration(milliseconds: 180),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.018),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  },
+);
+
 /// Provider exposing the application's central [GoRouter] configuration.
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -74,18 +102,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: RoutePaths.taskNew,
                     name: RouteNames.taskNew,
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (context, state) {
+                    pageBuilder: (context, state) {
                       final due = state.uri.queryParameters['due'];
-                      return TaskFormScreen(
-                        initialDueDate: due == null
-                            ? null
-                            : (() {
-                                try {
-                                  return CalendarDate.parse(due);
-                                } on FormatException {
-                                  return null;
-                                }
-                              })(),
+                      return _lockinRoutePage(
+                        state: state,
+                        child: TaskFormScreen(
+                          initialDueDate: due == null
+                              ? null
+                              : (() {
+                                  try {
+                                    return CalendarDate.parse(due);
+                                  } on FormatException {
+                                    return null;
+                                  }
+                                })(),
+                        ),
                       );
                     },
                   ),
@@ -93,8 +124,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: RoutePaths.taskId,
                     name: RouteNames.taskEdit,
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (context, state) =>
-                        TaskFormScreen(taskId: state.pathParameters['id']),
+                    pageBuilder: (context, state) => _lockinRoutePage(
+                      state: state,
+                      child: TaskFormScreen(taskId: state.pathParameters['id']),
+                    ),
                   ),
                 ],
               ),
@@ -113,14 +146,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: RoutePaths.habitNewPath,
                     name: RouteNames.habitNew,
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (context, state) => const HabitFormScreen(),
+                    pageBuilder: (context, state) => _lockinRoutePage(
+                      state: state,
+                      child: const HabitFormScreen(),
+                    ),
                   ),
                   GoRoute(
                     path: RoutePaths.habitId,
                     name: RouteNames.habitEdit,
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (context, state) =>
-                        HabitFormScreen(habitId: state.pathParameters['id']),
+                    pageBuilder: (context, state) => _lockinRoutePage(
+                      state: state,
+                      child: HabitFormScreen(
+                        habitId: state.pathParameters['id'],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -194,25 +234,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.login,
         name: RouteNames.login,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) =>
+            _lockinRoutePage(state: state, child: const LoginScreen()),
       ),
       GoRoute(
         path: RoutePaths.signUp,
         name: RouteNames.signUp,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const SignUpScreen(),
+        pageBuilder: (context, state) =>
+            _lockinRoutePage(state: state, child: const SignUpScreen()),
       ),
       GoRoute(
         path: RoutePaths.forgotPassword,
         name: RouteNames.forgotPassword,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) =>
+            _lockinRoutePage(state: state, child: const ForgotPasswordScreen()),
       ),
       GoRoute(
         path: RoutePaths.profile,
         name: RouteNames.profile,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ProfileScreen(),
+        pageBuilder: (context, state) =>
+            _lockinRoutePage(state: state, child: const ProfileScreen()),
       ),
       GoRoute(
         path: RoutePaths.calendar,

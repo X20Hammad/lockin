@@ -10,6 +10,7 @@ import '../../../core/widgets/lockin_components.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../gamification/data/gamification_service.dart';
 import '../../gamification/domain/gamification_snapshot.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../application/profile_providers.dart';
 import '../domain/lockin_profile.dart';
 import '../domain/personalization.dart';
@@ -392,19 +393,22 @@ class _GamificationSection extends StatelessWidget {
           eyebrow: 'Unlocked history',
         ),
         for (final achievement in snapshot.achievements)
-          Card(
-            child: ListTile(
-              leading: Icon(
-                achievement.isUnlocked ? Icons.verified : Icons.lock_outline,
-                color: achievement.isUnlocked
-                    ? scheme.secondary
-                    : scheme.onSurfaceVariant,
-              ),
-              title: Text(achievement.definition.title),
-              subtitle: Text(
-                achievement.isUnlocked
-                    ? '${achievement.definition.description} · Unlocked ${achievement.unlockedAt}'
-                    : achievement.definition.description,
+          LockinAchievementUnlock(
+            unlocked: achievement.isUnlocked,
+            child: Card(
+              child: ListTile(
+                leading: Icon(
+                  achievement.isUnlocked ? Icons.verified : Icons.lock_outline,
+                  color: achievement.isUnlocked
+                      ? scheme.secondary
+                      : scheme.onSurfaceVariant,
+                ),
+                title: Text(achievement.definition.title),
+                subtitle: Text(
+                  achievement.isUnlocked
+                      ? '${achievement.definition.description} · Unlocked ${achievement.unlockedAt}'
+                      : achievement.definition.description,
+                ),
               ),
             ),
           ),

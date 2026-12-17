@@ -8,6 +8,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/router/route_names.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../../core/application/interaction_preferences.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../application/theme_mode_controller.dart';
 
 /// Settings screen providing configuration for appearance and application details.
@@ -21,6 +23,7 @@ class SettingsScreen extends ConsumerWidget {
     final textTheme = theme.textTheme;
     final currentThemeMode = ref.watch(themeModeControllerProvider);
     final auth = ref.watch(authControllerProvider);
+    final interactions = ref.watch(interactionPreferencesProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -195,6 +198,47 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacing32),
+            const LockinSectionHeading(
+              title: 'Motion & feedback',
+              eyebrow: 'Interaction',
+            ),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.vibration),
+                    title: const Text('Meaningful haptics'),
+                    subtitle: const Text(
+                      'Feedback for task and habit completions.',
+                    ),
+                    value: interactions.hapticsEnabled,
+                    onChanged: (enabled) {
+                      lockinHaptic(enabled: enabled, success: true);
+                      ref
+                          .read(interactionPreferencesProvider.notifier)
+                          .setHaptics(enabled);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.motion_photos_off_outlined),
+                    title: const Text('Reduce motion'),
+                    subtitle: const Text(
+                      'Minimize transitions and celebratory movement.',
+                    ),
+                    value:
+                        interactions.reduceMotion ||
+                        MediaQuery.disableAnimationsOf(context),
+                    onChanged: MediaQuery.disableAnimationsOf(context)
+                        ? null
+                        : (enabled) => ref
+                              .read(interactionPreferencesProvider.notifier)
+                              .setReduceMotion(enabled),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppConstants.spacing32),

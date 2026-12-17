@@ -18,6 +18,7 @@ import '../../gamification/data/gamification_service.dart';
 import '../application/today_providers.dart';
 import '../domain/daily_top_three_item.dart';
 import 'widgets/top_three_picker_sheet.dart';
+import '../../../core/widgets/lockin_motion.dart';
 
 /// Main date-aware Lockin dashboard.
 class TodayScreen extends ConsumerWidget {
@@ -145,7 +146,22 @@ class TodayScreen extends ConsumerWidget {
               ),
             ),
             progress.when(
-              loading: () => const LinearProgressIndicator(),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppConstants.spacing16,
+                  vertical: AppConstants.spacing8,
+                ),
+                child: LockinPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LockinSkeleton(height: 18, width: 160),
+                      SizedBox(height: AppConstants.spacing12),
+                      LockinSkeleton(height: 8),
+                    ],
+                  ),
+                ),
+              ),
               error: (error, _) => _Retry(
                 onRetry: () {
                   ref.invalidate(todayProgressProvider);

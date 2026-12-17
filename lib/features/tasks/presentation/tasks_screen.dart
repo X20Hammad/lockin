@@ -11,6 +11,8 @@ import '../../../core/providers/today_provider.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../../categories/application/categories_providers.dart';
 import '../application/tasks_providers.dart';
 import '../domain/task_grouping.dart';
@@ -109,7 +111,23 @@ class TasksScreen extends ConsumerWidget {
           ),
           Expanded(
             child: tasks.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(AppConstants.spacing16),
+                    child: LockinPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LockinSkeleton(height: 18, width: 180),
+                          SizedBox(height: AppConstants.spacing12),
+                          LockinSkeleton(height: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               error: (error, _) => EmptyState(
                 icon: Icons.error_outline,
                 title: 'Tasks could not load',

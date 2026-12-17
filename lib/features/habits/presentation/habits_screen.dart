@@ -8,6 +8,8 @@ import '../../../core/providers/today_provider.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../application/habits_providers.dart';
 import '../domain/habit_query.dart';
 import 'widgets/habit_tile.dart';
@@ -56,7 +58,16 @@ class HabitsScreen extends ConsumerWidget {
           ),
           Expanded(
             child: result.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                padding: EdgeInsets.all(AppConstants.spacing16),
+                children: [
+                  LockinSkeleton(height: 86),
+                  SizedBox(height: AppConstants.spacing12),
+                  LockinSkeleton(height: 86),
+                  SizedBox(height: AppConstants.spacing12),
+                  LockinSkeleton(height: 86),
+                ],
+              ),
               error: (_, _) => EmptyState(
                 icon: Icons.error_outline,
                 title: 'Habits could not load',
@@ -102,13 +113,16 @@ class HabitsScreen extends ConsumerWidget {
                             TweenAnimationBuilder<double>(
                               tween: Tween(
                                 begin: 0,
-                                end: dueToday.isEmpty ? 0 : complete / dueToday.length,
+                                end: dueToday.isEmpty
+                                    ? 0
+                                    : complete / dueToday.length,
                               ),
                               duration: MediaQuery.disableAnimationsOf(context)
                                   ? Duration.zero
                                   : const Duration(milliseconds: 500),
                               curve: Curves.easeOutCubic,
-                              builder: (context, value, _) => LinearProgressIndicator(value: value),
+                              builder: (context, value, _) =>
+                                  LinearProgressIndicator(value: value),
                             ),
                           ],
                         ),
