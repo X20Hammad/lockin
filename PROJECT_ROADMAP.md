@@ -169,7 +169,7 @@ Firebase dependency or Firebase configuration is added.
 
 ### Module 8 --- External non-AI API integration
 
-**Status:** Not started --- provider undecided
+**Status:** Implemented; Android debug build compiled successfully
 
 -   Build a reusable API client/service boundary.
 -   Add typed request/response models, serialization, timeout and error

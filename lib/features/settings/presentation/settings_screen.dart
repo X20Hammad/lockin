@@ -102,6 +102,19 @@ class SettingsScreen extends ConsumerWidget {
             Card(
               child: ListTile(
                 leading: Icon(
+                  Icons.apps_outlined,
+                  color: colorScheme.secondary,
+                ),
+                title: const Text('More Tools'),
+                subtitle: const Text('Study Hub and Money Manager'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(RoutePaths.moreTools),
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacing12),
+            Card(
+              child: ListTile(
+                leading: Icon(
                   Icons.groups_outlined,
                   color: colorScheme.secondary,
                 ),

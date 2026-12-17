@@ -19,6 +19,12 @@ import 'tables/challenge_completions.dart';
 import 'tables/accountability_groups.dart';
 import 'tables/accountability_members.dart';
 import 'tables/accountability_challenges.dart';
+import 'tables/reading_books.dart';
+import 'tables/reading_goals.dart';
+import 'tables/money_transactions.dart';
+import 'tables/money_budgets.dart';
+import 'tables/savings_goals.dart';
+import 'tables/savings_contributions.dart';
 part 'app_database.g.dart';
 
 /// Local database for commitments, completion history, priorities, reminders, and focus sessions.
@@ -38,6 +44,12 @@ part 'app_database.g.dart';
     AccountabilityGroups,
     AccountabilityMembers,
     AccountabilityChallenges,
+    ReadingBooks,
+    ReadingGoals,
+    MoneyTransactions,
+    MoneyBudgets,
+    SavingsGoals,
+    SavingsContributions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -52,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forExecutor(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -92,6 +104,20 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(accountabilityGroups);
         await m.createTable(accountabilityMembers);
         await m.createTable(accountabilityChallenges);
+      }
+      if (from < 11) {
+        await m.createTable(readingBooks);
+        await m.createTable(readingGoals);
+        await m.createTable(moneyTransactions);
+        await m.createTable(moneyBudgets);
+        await m.createTable(savingsGoals);
+        await m.createTable(savingsContributions);
+        await customStatement(
+          'CREATE INDEX money_transactions_date ON money_transactions (date)',
+        );
+        await customStatement(
+          'CREATE INDEX savings_contributions_goal ON savings_contributions (goal_id)',
+        );
       }
     },
   );

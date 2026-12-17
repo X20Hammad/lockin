@@ -24,6 +24,9 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/calendar/presentation/calendar_screen.dart';
 import '../domain/calendar_date.dart';
 import '../../features/accountability/presentation/accountability_screen.dart';
+import '../../features/more_tools/presentation/more_tools_screen.dart';
+import '../../features/study_hub/presentation/study_hub_screen.dart';
+import '../../features/money_manager/presentation/money_manager_screen.dart';
 import 'route_names.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -231,6 +234,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: RouteNames.accountability,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const AccountabilityScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.moreTools,
+        name: RouteNames.moreTools,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const MoreToolsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.studyHub,
+        name: RouteNames.studyHub,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const StudyHubScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.moneyManager,
+        name: RouteNames.moneyManager,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const MoneyManagerScreen(),
       ),
       GoRoute(
         path: RoutePaths.weeklyReview,

@@ -40,6 +40,11 @@ abstract final class RouteNames {
 
   /// Local accountability route.
   static const String accountability = 'accountability';
+
+  /// Optional Study Hub and Money Manager routes.
+  static const String moreTools = 'more-tools';
+  static const String studyHub = 'study-hub';
+  static const String moneyManager = 'money-manager';
 }
 
 /// Static URL route paths.
@@ -97,4 +102,9 @@ abstract final class RoutePaths {
 
   /// Local accountability route.
   static const String accountability = '/accountability';
+
+  /// Optional Study Hub and Money Manager routes.
+  static const String moreTools = '/more-tools';
+  static const String studyHub = '/study-hub';
+  static const String moneyManager = '/money-manager';
 }
