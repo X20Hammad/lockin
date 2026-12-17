@@ -2,9 +2,12 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/router/route_names.dart';
+import '../../auth/application/auth_controller.dart';
 import '../application/theme_mode_controller.dart';
 
 /// Settings screen providing configuration for appearance and application details.
@@ -17,6 +20,7 @@ class SettingsScreen extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
     final currentThemeMode = ref.watch(themeModeControllerProvider);
+    final auth = ref.watch(authControllerProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -33,17 +37,79 @@ class SettingsScreen extends ConsumerWidget {
             vertical: AppConstants.spacing20,
           ),
           children: [
-            const LockinSectionHeading(title: 'Appearance', eyebrow: 'Interface'),
+            const LockinSectionHeading(
+              title: 'Account',
+              eyebrow: 'Lockin cloud',
+            ),
+            Card(
+              child: auth.isAuthenticated
+                  ? ListTile(
+                      leading: Icon(
+                        Icons.account_circle_outlined,
+                        color: colorScheme.secondary,
+                      ),
+                      title: Text(auth.user?.displayName ?? auth.user!.email),
+                      subtitle: const Text('Authenticated account'),
+                      trailing: TextButton(
+                        onPressed: () async {
+                          await ref
+                              .read(authControllerProvider.notifier)
+                              .signOut();
+                        },
+                        child: const Text('Log out'),
+                      ),
+                    )
+                  : ListTile(
+                      leading: Icon(
+                        Icons.offline_bolt_outlined,
+                        color: colorScheme.secondary,
+                      ),
+                      title: const Text('Local mode'),
+                      subtitle: const Text(
+                        'Your tasks and habits stay on this device. No account is required.',
+                      ),
+                      trailing: Wrap(
+                        spacing: AppConstants.spacing4,
+                        children: [
+                          TextButton(
+                            onPressed: () => context.push(RoutePaths.login),
+                            child: const Text('Log in'),
+                          ),
+                          FilledButton(
+                            onPressed: () => context.push(RoutePaths.signUp),
+                            child: const Text('Sign up'),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            const SizedBox(height: AppConstants.spacing12),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.person_outline,
+                  color: colorScheme.secondary,
+                ),
+                title: const Text('Profile & personalization'),
+                subtitle: const Text(
+                  'Display name, bio, image, goals, and focus preferences',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(RoutePaths.profile),
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacing32),
+            const LockinSectionHeading(
+              title: 'Appearance',
+              eyebrow: 'Interface',
+            ),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spacing16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Theme',
-                      style: textTheme.titleMedium,
-                    ),
+                    Text('Theme', style: textTheme.titleMedium),
                     const SizedBox(height: AppConstants.spacing4),
                     Text(
                       'Choose how Lockin looks to maintain focus in any environment.',
@@ -79,7 +145,9 @@ class SettingsScreen extends ConsumerWidget {
                             if (!saved && context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Could not save the theme preference.'),
+                                  content: Text(
+                                    'Could not save the theme preference.',
+                                  ),
                                 ),
                               );
                             }
@@ -87,7 +155,9 @@ class SettingsScreen extends ConsumerWidget {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Could not save the theme preference.'),
+                                  content: Text(
+                                    'Could not save the theme preference.',
+                                  ),
                                 ),
                               );
                             }

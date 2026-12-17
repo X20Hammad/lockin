@@ -8,6 +8,7 @@ import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../domain/task_item.dart';
 import 'tasks_providers.dart';
+import '../../gamification/data/gamification_service.dart';
 
 /// Task form state and persistence actions.
 final taskFormControllerProvider =
@@ -82,8 +83,10 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
   }
 
   /// Changes the completion state for [id].
-  Future<void> setCompleted(String id, bool completed) async =>
-      ref.read(taskRepositoryProvider).setCompleted(id, completed);
+  Future<void> setCompleted(String id, bool completed) async => ref
+      .read(taskRepositoryProvider)
+      .setCompleted(id, completed)
+      .then((_) => ref.invalidate(gamificationSnapshotProvider));
 
   /// Deletes the specified task.
   Future<void> delete(String id) async =>

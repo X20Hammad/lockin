@@ -7,6 +7,7 @@ import '../../../core/providers/clock_provider.dart';
 import '../../../core/providers/database_providers.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../reminders/application/reminder_providers.dart';
+import '../../gamification/data/gamification_service.dart';
 import '../data/drift_habit_repository.dart';
 import '../domain/habit_item.dart';
 import '../domain/habit_query.dart';
@@ -20,6 +21,7 @@ final habitRepositoryProvider = Provider<HabitRepository>(
     ref.watch(clockProvider),
     ref.watch(completionRepositoryProvider),
     reminders: ref.watch(reminderRepositoryProvider),
+    gamification: ref.watch(gamificationServiceProvider),
   ),
 );
 

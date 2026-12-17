@@ -15,6 +15,12 @@ import '../../features/today/presentation/today_screen.dart';
 import '../../features/focus/presentation/focus_screen.dart';
 import '../../features/focus/presentation/focus_apps_screen.dart';
 import '../../features/weekly_review/presentation/weekly_review_screen.dart';
+import '../../features/auth/application/auth_controller.dart';
+import '../../features/auth/application/auth_route_guard.dart';
+import '../../features/auth/presentation/forgot_password_screen.dart';
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/signup_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 import 'route_names.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -23,9 +29,12 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
 
 /// Provider exposing the application's central [GoRouter] configuration.
 final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authControllerProvider);
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: RoutePaths.today,
+    redirect: (context, state) =>
+        AuthRouteGuard.redirect(auth: auth, state: state),
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -161,6 +170,30 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: RouteNames.focusApps,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const FocusAppsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.login,
+        name: RouteNames.login,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.signUp,
+        name: RouteNames.signUp,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SignUpScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.forgotPassword,
+        name: RouteNames.forgotPassword,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.profile,
+        name: RouteNames.profile,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
         path: RoutePaths.weeklyReview,

@@ -26,6 +26,14 @@ abstract final class RouteNames {
 
   /// Android app-blocking settings and app selection.
   static const String focusApps = 'focus-apps';
+
+  /// Authentication-ready account routes.
+  static const String login = 'login';
+  static const String signUp = 'sign-up';
+  static const String forgotPassword = 'forgot-password';
+
+  /// Local profile and personalization route.
+  static const String profile = 'profile';
 }
 
 /// Static URL route paths.
@@ -69,4 +77,12 @@ abstract final class RoutePaths {
 
   /// Builds a focus route preselected for a task.
   static String focusForTask(String taskId) => '/focus?taskId=$taskId';
+
+  /// Authentication-ready account routes.
+  static const String login = '/login';
+  static const String signUp = '/sign-up';
+  static const String forgotPassword = '/forgot-password';
+
+  /// Local profile and gamification route.
+  static const String profile = '/profile';
 }

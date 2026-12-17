@@ -17,6 +17,7 @@ import '../application/focus_blocking_providers.dart';
 import '../data/focus_blocking_platform.dart';
 import '../domain/focus_repository.dart';
 import '../domain/focus_session.dart';
+import '../../gamification/data/gamification_service.dart';
 
 /// Focus repository backed by the shared Drift database.
 final focusRepositoryProvider = Provider<FocusRepository>(
@@ -74,6 +75,8 @@ final class FocusController extends Notifier<FocusControllerState> {
       ref.read(localNotificationServiceProvider);
   FocusBlockingPlatform get _blocking =>
       ref.read(focusBlockingPlatformProvider);
+  GamificationService get _gamification =>
+      ref.read(gamificationServiceProvider);
 
   /// Restores a session and synchronizes its native blocking state.
   Future<void> restore() async {
@@ -95,6 +98,7 @@ final class FocusController extends Notifier<FocusControllerState> {
           );
         }
         final completed = await _repository.finish(pendingEndId);
+        await _gamification.awardFocus(pendingEndId);
         await _clearPendingEarlyEnd(pendingEndId);
         state = FocusControllerState(
           session: completed,
@@ -123,6 +127,7 @@ final class FocusController extends Notifier<FocusControllerState> {
         await _scheduleCompletion(session!);
       }
       if (expired != null) {
+        await _gamification.awardFocus(expired.id);
         try {
           await _notifications.show(
             id: _notifications.notificationId('focus:${expired.id}'),
@@ -205,6 +210,7 @@ final class FocusController extends Notifier<FocusControllerState> {
       _setBlockingWarning(error);
     }
     ref.invalidate(focusBlockingStatusProvider);
+    ref.invalidate(gamificationSnapshotProvider);
   }
 
   void _setBlockingWarning(Object error) {
@@ -267,6 +273,7 @@ final class FocusController extends Notifier<FocusControllerState> {
   Future<void> finish() async => _run(() async {
     final session = state.session!;
     final completed = await _repository.finish(session.id);
+    await _gamification.awardFocus(session.id);
     state = FocusControllerState(
       session: completed,
       remainingSeconds: completed.remainingSeconds(_clock.now()),
@@ -361,6 +368,7 @@ final class FocusController extends Notifier<FocusControllerState> {
             );
           }
           state = FocusControllerState(session: completed);
+          await _gamification.awardFocus(session.id);
           _ensureTicker(completed);
           await _syncBlocking(completed);
           return;

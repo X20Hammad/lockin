@@ -6,6 +6,7 @@ import '../../../core/providers/clock_provider.dart';
 import '../../../core/providers/database_providers.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../reminders/application/reminder_providers.dart';
+import '../../gamification/data/gamification_service.dart';
 import '../data/drift_task_repository.dart';
 import '../domain/task_item.dart';
 import '../domain/task_query.dart';
@@ -17,6 +18,7 @@ final taskRepositoryProvider = Provider<TaskRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(clockProvider),
     reminders: ref.watch(reminderRepositoryProvider),
+    gamification: ref.watch(gamificationServiceProvider),
   ),
 );
 

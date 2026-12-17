@@ -13,6 +13,9 @@ import 'tables/reminders.dart';
 import 'tables/focus_sessions.dart';
 import 'tables/weekly_reviews.dart';
 import 'tables/weekly_priorities.dart';
+import 'tables/xp_events.dart';
+import 'tables/achievements.dart';
+import 'tables/challenge_completions.dart';
 part 'app_database.g.dart';
 
 /// Local database for commitments, completion history, priorities, reminders, and focus sessions.
@@ -26,6 +29,9 @@ part 'app_database.g.dart';
     FocusSessions,
     WeeklyReviews,
     WeeklyPriorities,
+    XpEvents,
+    Achievements,
+    ChallengeCompletions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -40,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forExecutor(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -66,6 +72,11 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'UPDATE focus_sessions SET task_title = (SELECT title FROM commitments WHERE commitments.id = focus_sessions.commitment_id) WHERE commitment_id IS NOT NULL',
         );
+      }
+      if (from < 8) {
+        await m.createTable(xpEvents);
+        await m.createTable(achievements);
+        await m.createTable(challengeCompletions);
       }
     },
   );

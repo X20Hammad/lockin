@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/calendar_date.dart';
+import '../../gamification/data/gamification_service.dart';
 import 'habits_providers.dart';
 
 /// Updates the repetition count without creating a separate completion store.
@@ -19,7 +20,10 @@ class HabitStreakController {
   final Ref ref;
 
   /// Sets [count] for a habit on [date], removing the record when zero.
-  Future<void> setCount(String habitId, CalendarDate date, int count) => ref
-      .read(habitRepositoryProvider)
-      .recordCompletion(habitId: habitId, date: date, count: count);
+  Future<void> setCount(String habitId, CalendarDate date, int count) async {
+    await ref
+        .read(habitRepositoryProvider)
+        .recordCompletion(habitId: habitId, date: date, count: count);
+    ref.invalidate(gamificationSnapshotProvider);
+  }
 }

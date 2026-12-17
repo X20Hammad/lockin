@@ -14,6 +14,7 @@ import '../../habits/application/habits_providers.dart';
 import '../../habits/presentation/widgets/habit_completion_button.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../../tasks/domain/task_item.dart';
+import '../../gamification/data/gamification_service.dart';
 import '../application/today_providers.dart';
 import '../domain/daily_top_three_item.dart';
 import 'widgets/top_three_picker_sheet.dart';
@@ -31,6 +32,7 @@ class TodayScreen extends ConsumerWidget {
     final habits = ref.watch(habitsDueTodayProvider);
     final topThree = ref.watch(dailyTopThreeProvider);
     final allTasks = ref.watch(allActiveTaskItemsProvider);
+    final gamification = ref.watch(gamificationSnapshotProvider);
     final hour = ref.watch(clockProvider).now().toLocal().hour;
     final greeting = hour < 12
         ? 'Good morning'
@@ -84,7 +86,10 @@ class TodayScreen extends ConsumerWidget {
                           color: Theme.of(context).colorScheme.secondary,
                         ),
                         const SizedBox(width: AppConstants.spacing8),
-                        Text(today.format(), style: Theme.of(context).textTheme.titleSmall),
+                        Text(
+                          today.format(),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppConstants.spacing8),
@@ -93,6 +98,49 @@ class TodayScreen extends ConsumerWidget {
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],
+                ),
+              ),
+            ),
+            gamification.when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+              data: (snapshot) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: LockinPanel(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.bolt,
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                      const SizedBox(width: AppConstants.spacing12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Level ${snapshot.level.level}',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: AppConstants.spacing4),
+                            TweenAnimationBuilder<double>(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : AppConstants.durationMedium,
+                              tween: Tween(
+                                begin: 0,
+                                end: snapshot.level.progress,
+                              ),
+                              builder: (context, value, _) =>
+                                  LinearProgressIndicator(value: value),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.spacing12),
+                      Text('${snapshot.level.totalXp} XP'),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -176,8 +224,14 @@ class TodayScreen extends ConsumerWidget {
                                         .removeTask(today, item.commitmentId);
                                   } on Exception {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Could not remove this Top 3 task.')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Could not remove this Top 3 task.',
+                                          ),
+                                        ),
                                       );
                                     }
                                   }
@@ -189,9 +243,14 @@ class TodayScreen extends ConsumerWidget {
                                         .setCompleted(item.commitmentId, done);
                                   } on Exception {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Could not update this task.')),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Could not update this task.',
+                                              ),
+                                            ),
+                                          );
                                     }
                                   }
                                 },
@@ -262,19 +321,29 @@ class TodayScreen extends ConsumerWidget {
                                   HabitCompletionButton(
                                     count: item.countOn(today),
                                     target: item.commitment.targetCount,
-                                  onChanged: (count) async {
-                                    try {
-                                      await ref
-                                          .read(habitStreakControllerProvider)
-                                          .setCount(item.commitment.id, today, count);
-                                    } on Exception {
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Could not update this habit.')),
-                                        );
+                                    onChanged: (count) async {
+                                      try {
+                                        await ref
+                                            .read(habitStreakControllerProvider)
+                                            .setCount(
+                                              item.commitment.id,
+                                              today,
+                                              count,
+                                            );
+                                      } on Exception {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Could not update this habit.',
+                                              ),
+                                            ),
+                                          );
+                                        }
                                       }
-                                    }
-                                  },
+                                    },
                                   ),
                                 ],
                               ),
@@ -322,11 +391,18 @@ class TodayScreen extends ConsumerWidget {
                             try {
                               await ref
                                   .read(taskRepositoryProvider)
-                                  .setCompleted(item.commitment.id, !item.isCompleted);
+                                  .setCompleted(
+                                    item.commitment.id,
+                                    !item.isCompleted,
+                                  );
                             } on Exception {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Could not update this task.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Could not update this task.',
+                                    ),
+                                  ),
                                 );
                               }
                             }
@@ -342,11 +418,18 @@ class TodayScreen extends ConsumerWidget {
                             try {
                               await ref
                                   .read(taskRepositoryProvider)
-                                  .setCompleted(item.commitment.id, !item.isCompleted);
+                                  .setCompleted(
+                                    item.commitment.id,
+                                    !item.isCompleted,
+                                  );
                             } on Exception {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Could not update this task.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Could not update this task.',
+                                    ),
+                                  ),
                                 );
                               }
                             }
@@ -414,7 +497,9 @@ class _ProgressCard extends StatelessWidget {
                     value: value,
                     strokeWidth: 5,
                     strokeCap: StrokeCap.round,
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHigh,
                     color: Theme.of(context).colorScheme.secondary,
                   ),
                 ),
@@ -458,11 +543,8 @@ class _SectionHeader extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
   @override
-  Widget build(BuildContext context) => LockinSectionHeading(
-    title: title,
-    action: action,
-    onAction: onAction,
-  );
+  Widget build(BuildContext context) =>
+      LockinSectionHeading(title: title, action: action, onAction: onAction);
 }
 
 class _TopThreeRow extends StatelessWidget {
@@ -503,7 +585,8 @@ class _TopThreeRow extends StatelessWidget {
                 ),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.25),
                 ),
               ),
               child: Text(
