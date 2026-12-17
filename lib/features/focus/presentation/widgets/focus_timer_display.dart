@@ -15,6 +15,7 @@ class FocusTimerDisplay extends StatelessWidget {
     super.key,
     required this.remainingSeconds,
     required this.totalSeconds,
+    this.label = 'Focus session',
   });
 
   /// Current remaining seconds.
@@ -22,6 +23,7 @@ class FocusTimerDisplay extends StatelessWidget {
 
   /// Planned session length.
   final int totalSeconds;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +70,7 @@ class FocusTimerDisplay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const LockinEyebrow('Focus session'),
+                LockinEyebrow(label),
                 const SizedBox(height: AppConstants.spacing8),
                 AnimatedSwitcher(
                   duration: reduceMotion
@@ -98,9 +100,8 @@ class FocusTimerDisplay extends StatelessWidget {
                 const SizedBox(height: AppConstants.spacing4),
                 Text(
                   'REMAINING',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    letterSpacing: 1.7,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(letterSpacing: 1.7),
                 ),
               ],
             ),
@@ -146,7 +147,8 @@ class _FocusRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth + 4
       ..strokeCap = StrokeCap.round;
-    if (!reducedMotion) glow.maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+    if (!reducedMotion)
+      glow.maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
     if (!reducedMotion) {
       canvas.drawArc(rect, -math.pi / 2, sweep, false, glow);
     }

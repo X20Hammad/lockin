@@ -100,7 +100,8 @@ class TaskTile extends StatelessWidget {
                     ? theme.colorScheme.outlineVariant
                     : item.isOverdue(today)
                     ? theme.colorScheme.error
-                    : color ?? theme.colorScheme.primary.withValues(alpha: 0.45),
+                    : color ??
+                          theme.colorScheme.primary.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(AppConstants.radius8),
               ),
             ),

@@ -522,6 +522,32 @@ class $CommitmentsTable extends Commitments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _plannedStartMinutesMeta =
+      const VerificationMeta('plannedStartMinutes');
+  @override
+  late final GeneratedColumn<int> plannedStartMinutes = GeneratedColumn<int>(
+    'planned_start_minutes',
+    aliasedName,
+    true,
+    check: () => const CustomExpression<bool>(
+      'planned_start_minutes IS NULL OR (planned_start_minutes >= 0 AND planned_start_minutes < 1440)',
+    ),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _plannedDurationMinutesMeta =
+      const VerificationMeta('plannedDurationMinutes');
+  @override
+  late final GeneratedColumn<int> plannedDurationMinutes = GeneratedColumn<int>(
+    'planned_duration_minutes',
+    aliasedName,
+    true,
+    check: () => const CustomExpression<bool>(
+      'planned_duration_minutes IS NULL OR planned_duration_minutes > 0',
+    ),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _startDateMeta = const VerificationMeta(
     'startDate',
   );
@@ -634,6 +660,8 @@ class $CommitmentsTable extends Commitments
     priority,
     status,
     dueDate,
+    plannedStartMinutes,
+    plannedDurationMinutes,
     startDate,
     endDate,
     recurrenceType,
@@ -691,6 +719,24 @@ class $CommitmentsTable extends Commitments
       context.handle(
         _dueDateMeta,
         dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    }
+    if (data.containsKey('planned_start_minutes')) {
+      context.handle(
+        _plannedStartMinutesMeta,
+        plannedStartMinutes.isAcceptableOrUnknown(
+          data['planned_start_minutes']!,
+          _plannedStartMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('planned_duration_minutes')) {
+      context.handle(
+        _plannedDurationMinutesMeta,
+        plannedDurationMinutes.isAcceptableOrUnknown(
+          data['planned_duration_minutes']!,
+          _plannedDurationMinutesMeta,
+        ),
       );
     }
     if (data.containsKey('start_date')) {
@@ -810,6 +856,14 @@ class $CommitmentsTable extends Commitments
         DriftSqlType.string,
         data['${effectivePrefix}due_date'],
       ),
+      plannedStartMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}planned_start_minutes'],
+      ),
+      plannedDurationMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}planned_duration_minutes'],
+      ),
       startDate: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}start_date'],
@@ -878,6 +932,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
   final Priority priority;
   final CommitmentStatus status;
   final String? dueDate;
+  final int? plannedStartMinutes;
+  final int? plannedDurationMinutes;
   final String startDate;
   final String? endDate;
   final RecurrenceType recurrenceType;
@@ -897,6 +953,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     required this.priority,
     required this.status,
     this.dueDate,
+    this.plannedStartMinutes,
+    this.plannedDurationMinutes,
     required this.startDate,
     this.endDate,
     required this.recurrenceType,
@@ -938,6 +996,12 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     }
     if (!nullToAbsent || dueDate != null) {
       map['due_date'] = Variable<String>(dueDate);
+    }
+    if (!nullToAbsent || plannedStartMinutes != null) {
+      map['planned_start_minutes'] = Variable<int>(plannedStartMinutes);
+    }
+    if (!nullToAbsent || plannedDurationMinutes != null) {
+      map['planned_duration_minutes'] = Variable<int>(plannedDurationMinutes);
     }
     map['start_date'] = Variable<String>(startDate);
     if (!nullToAbsent || endDate != null) {
@@ -982,6 +1046,12 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
       dueDate: dueDate == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDate),
+      plannedStartMinutes: plannedStartMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedStartMinutes),
+      plannedDurationMinutes: plannedDurationMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedDurationMinutes),
       startDate: Value(startDate),
       endDate: endDate == null && nullToAbsent
           ? const Value.absent()
@@ -1023,6 +1093,12 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
         serializer.fromJson<String>(json['status']),
       ),
       dueDate: serializer.fromJson<String?>(json['dueDate']),
+      plannedStartMinutes: serializer.fromJson<int?>(
+        json['plannedStartMinutes'],
+      ),
+      plannedDurationMinutes: serializer.fromJson<int?>(
+        json['plannedDurationMinutes'],
+      ),
       startDate: serializer.fromJson<String>(json['startDate']),
       endDate: serializer.fromJson<String?>(json['endDate']),
       recurrenceType: $CommitmentsTable.$converterrecurrenceType.fromJson(
@@ -1059,6 +1135,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
         $CommitmentsTable.$converterstatus.toJson(status),
       ),
       'dueDate': serializer.toJson<String?>(dueDate),
+      'plannedStartMinutes': serializer.toJson<int?>(plannedStartMinutes),
+      'plannedDurationMinutes': serializer.toJson<int?>(plannedDurationMinutes),
       'startDate': serializer.toJson<String>(startDate),
       'endDate': serializer.toJson<String?>(endDate),
       'recurrenceType': serializer.toJson<String>(
@@ -1083,6 +1161,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     Priority? priority,
     CommitmentStatus? status,
     Value<String?> dueDate = const Value.absent(),
+    Value<int?> plannedStartMinutes = const Value.absent(),
+    Value<int?> plannedDurationMinutes = const Value.absent(),
     String? startDate,
     Value<String?> endDate = const Value.absent(),
     RecurrenceType? recurrenceType,
@@ -1102,6 +1182,12 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     priority: priority ?? this.priority,
     status: status ?? this.status,
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
+    plannedStartMinutes: plannedStartMinutes.present
+        ? plannedStartMinutes.value
+        : this.plannedStartMinutes,
+    plannedDurationMinutes: plannedDurationMinutes.present
+        ? plannedDurationMinutes.value
+        : this.plannedDurationMinutes,
     startDate: startDate ?? this.startDate,
     endDate: endDate.present ? endDate.value : this.endDate,
     recurrenceType: recurrenceType ?? this.recurrenceType,
@@ -1131,6 +1217,12 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
       priority: data.priority.present ? data.priority.value : this.priority,
       status: data.status.present ? data.status.value : this.status,
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      plannedStartMinutes: data.plannedStartMinutes.present
+          ? data.plannedStartMinutes.value
+          : this.plannedStartMinutes,
+      plannedDurationMinutes: data.plannedDurationMinutes.present
+          ? data.plannedDurationMinutes.value
+          : this.plannedDurationMinutes,
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
       recurrenceType: data.recurrenceType.present
@@ -1165,6 +1257,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
           ..write('priority: $priority, ')
           ..write('status: $status, ')
           ..write('dueDate: $dueDate, ')
+          ..write('plannedStartMinutes: $plannedStartMinutes, ')
+          ..write('plannedDurationMinutes: $plannedDurationMinutes, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('recurrenceType: $recurrenceType, ')
@@ -1189,6 +1283,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     priority,
     status,
     dueDate,
+    plannedStartMinutes,
+    plannedDurationMinutes,
     startDate,
     endDate,
     recurrenceType,
@@ -1212,6 +1308,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
           other.priority == this.priority &&
           other.status == this.status &&
           other.dueDate == this.dueDate &&
+          other.plannedStartMinutes == this.plannedStartMinutes &&
+          other.plannedDurationMinutes == this.plannedDurationMinutes &&
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
           other.recurrenceType == this.recurrenceType &&
@@ -1233,6 +1331,8 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
   final Value<Priority> priority;
   final Value<CommitmentStatus> status;
   final Value<String?> dueDate;
+  final Value<int?> plannedStartMinutes;
+  final Value<int?> plannedDurationMinutes;
   final Value<String> startDate;
   final Value<String?> endDate;
   final Value<RecurrenceType> recurrenceType;
@@ -1253,6 +1353,8 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     this.priority = const Value.absent(),
     this.status = const Value.absent(),
     this.dueDate = const Value.absent(),
+    this.plannedStartMinutes = const Value.absent(),
+    this.plannedDurationMinutes = const Value.absent(),
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
     this.recurrenceType = const Value.absent(),
@@ -1274,6 +1376,8 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     this.priority = const Value.absent(),
     this.status = const Value.absent(),
     this.dueDate = const Value.absent(),
+    this.plannedStartMinutes = const Value.absent(),
+    this.plannedDurationMinutes = const Value.absent(),
     required String startDate,
     this.endDate = const Value.absent(),
     this.recurrenceType = const Value.absent(),
@@ -1300,6 +1404,8 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     Expression<String>? priority,
     Expression<String>? status,
     Expression<String>? dueDate,
+    Expression<int>? plannedStartMinutes,
+    Expression<int>? plannedDurationMinutes,
     Expression<String>? startDate,
     Expression<String>? endDate,
     Expression<String>? recurrenceType,
@@ -1321,6 +1427,10 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
       if (priority != null) 'priority': priority,
       if (status != null) 'status': status,
       if (dueDate != null) 'due_date': dueDate,
+      if (plannedStartMinutes != null)
+        'planned_start_minutes': plannedStartMinutes,
+      if (plannedDurationMinutes != null)
+        'planned_duration_minutes': plannedDurationMinutes,
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
       if (recurrenceType != null) 'recurrence_type': recurrenceType,
@@ -1347,6 +1457,8 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     Value<Priority>? priority,
     Value<CommitmentStatus>? status,
     Value<String?>? dueDate,
+    Value<int?>? plannedStartMinutes,
+    Value<int?>? plannedDurationMinutes,
     Value<String>? startDate,
     Value<String?>? endDate,
     Value<RecurrenceType>? recurrenceType,
@@ -1368,6 +1480,9 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
       priority: priority ?? this.priority,
       status: status ?? this.status,
       dueDate: dueDate ?? this.dueDate,
+      plannedStartMinutes: plannedStartMinutes ?? this.plannedStartMinutes,
+      plannedDurationMinutes:
+          plannedDurationMinutes ?? this.plannedDurationMinutes,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       recurrenceType: recurrenceType ?? this.recurrenceType,
@@ -1418,6 +1533,14 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     }
     if (dueDate.present) {
       map['due_date'] = Variable<String>(dueDate.value);
+    }
+    if (plannedStartMinutes.present) {
+      map['planned_start_minutes'] = Variable<int>(plannedStartMinutes.value);
+    }
+    if (plannedDurationMinutes.present) {
+      map['planned_duration_minutes'] = Variable<int>(
+        plannedDurationMinutes.value,
+      );
     }
     if (startDate.present) {
       map['start_date'] = Variable<String>(startDate.value);
@@ -1470,6 +1593,8 @@ class CommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
           ..write('priority: $priority, ')
           ..write('status: $status, ')
           ..write('dueDate: $dueDate, ')
+          ..write('plannedStartMinutes: $plannedStartMinutes, ')
+          ..write('plannedDurationMinutes: $plannedDurationMinutes, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('recurrenceType: $recurrenceType, ')
@@ -5284,6 +5409,1265 @@ class ChallengeCompletionsCompanion
   }
 }
 
+class $AccountabilityGroupsTable extends AccountabilityGroups
+    with TableInfo<$AccountabilityGroupsTable, AccountabilityGroupRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountabilityGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, description, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'accountability_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountabilityGroupRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AccountabilityGroupRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountabilityGroupRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountabilityGroupsTable createAlias(String alias) {
+    return $AccountabilityGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class AccountabilityGroupRow extends DataClass
+    implements Insertable<AccountabilityGroupRow> {
+  final String id;
+  final String name;
+  final String? description;
+  final DateTime createdAt;
+  const AccountabilityGroupRow({
+    required this.id,
+    required this.name,
+    this.description,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AccountabilityGroupsCompanion toCompanion(bool nullToAbsent) {
+    return AccountabilityGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AccountabilityGroupRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountabilityGroupRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      description: serializer.fromJson<String?>(json['description']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'description': serializer.toJson<String?>(description),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AccountabilityGroupRow copyWith({
+    String? id,
+    String? name,
+    Value<String?> description = const Value.absent(),
+    DateTime? createdAt,
+  }) => AccountabilityGroupRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description.present ? description.value : this.description,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AccountabilityGroupRow copyWithCompanion(AccountabilityGroupsCompanion data) {
+    return AccountabilityGroupRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountabilityGroupRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, description, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountabilityGroupRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.description == this.description &&
+          other.createdAt == this.createdAt);
+}
+
+class AccountabilityGroupsCompanion
+    extends UpdateCompanion<AccountabilityGroupRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String?> description;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AccountabilityGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.description = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountabilityGroupsCompanion.insert({
+    required String id,
+    required String name,
+    this.description = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<AccountabilityGroupRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? description,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (description != null) 'description': description,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountabilityGroupsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String?>? description,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return AccountabilityGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountabilityGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AccountabilityMembersTable extends AccountabilityMembers
+    with TableInfo<$AccountabilityMembersTable, AccountabilityMemberRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountabilityMembersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accountability_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+    'role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('member'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    displayName,
+    role,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'accountability_members';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountabilityMemberRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_displayNameMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+        _roleMeta,
+        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AccountabilityMemberRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountabilityMemberRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      role: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountabilityMembersTable createAlias(String alias) {
+    return $AccountabilityMembersTable(attachedDatabase, alias);
+  }
+}
+
+class AccountabilityMemberRow extends DataClass
+    implements Insertable<AccountabilityMemberRow> {
+  final String id;
+  final String groupId;
+  final String displayName;
+  final String role;
+  final DateTime createdAt;
+  const AccountabilityMemberRow({
+    required this.id,
+    required this.groupId,
+    required this.displayName,
+    required this.role,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['display_name'] = Variable<String>(displayName);
+    map['role'] = Variable<String>(role);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AccountabilityMembersCompanion toCompanion(bool nullToAbsent) {
+    return AccountabilityMembersCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      displayName: Value(displayName),
+      role: Value(role),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AccountabilityMemberRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountabilityMemberRow(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      role: serializer.fromJson<String>(json['role']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'displayName': serializer.toJson<String>(displayName),
+      'role': serializer.toJson<String>(role),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AccountabilityMemberRow copyWith({
+    String? id,
+    String? groupId,
+    String? displayName,
+    String? role,
+    DateTime? createdAt,
+  }) => AccountabilityMemberRow(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    displayName: displayName ?? this.displayName,
+    role: role ?? this.role,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AccountabilityMemberRow copyWithCompanion(
+    AccountabilityMembersCompanion data,
+  ) {
+    return AccountabilityMemberRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      role: data.role.present ? data.role.value : this.role,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountabilityMemberRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, groupId, displayName, role, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountabilityMemberRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.displayName == this.displayName &&
+          other.role == this.role &&
+          other.createdAt == this.createdAt);
+}
+
+class AccountabilityMembersCompanion
+    extends UpdateCompanion<AccountabilityMemberRow> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> displayName;
+  final Value<String> role;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AccountabilityMembersCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.role = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountabilityMembersCompanion.insert({
+    required String id,
+    required String groupId,
+    required String displayName,
+    this.role = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       groupId = Value(groupId),
+       displayName = Value(displayName),
+       createdAt = Value(createdAt);
+  static Insertable<AccountabilityMemberRow> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? displayName,
+    Expression<String>? role,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (displayName != null) 'display_name': displayName,
+      if (role != null) 'role': role,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountabilityMembersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? groupId,
+    Value<String>? displayName,
+    Value<String>? role,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return AccountabilityMembersCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      displayName: displayName ?? this.displayName,
+      role: role ?? this.role,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountabilityMembersCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AccountabilityChallengesTable extends AccountabilityChallenges
+    with TableInfo<$AccountabilityChallengesTable, AccountabilityChallengeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountabilityChallengesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accountability_groups (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _metricMeta = const VerificationMeta('metric');
+  @override
+  late final GeneratedColumn<String> metric = GeneratedColumn<String>(
+    'metric',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<int> target = GeneratedColumn<int>(
+    'target',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<String> endDate = GeneratedColumn<String>(
+    'end_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    title,
+    description,
+    metric,
+    target,
+    startDate,
+    endDate,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'accountability_challenges';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountabilityChallengeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('metric')) {
+      context.handle(
+        _metricMeta,
+        metric.isAcceptableOrUnknown(data['metric']!, _metricMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_metricMeta);
+    }
+    if (data.containsKey('target')) {
+      context.handle(
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endDateMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AccountabilityChallengeRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountabilityChallengeRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      metric: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metric'],
+      )!,
+      target: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      )!,
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_date'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountabilityChallengesTable createAlias(String alias) {
+    return $AccountabilityChallengesTable(attachedDatabase, alias);
+  }
+}
+
+class AccountabilityChallengeRow extends DataClass
+    implements Insertable<AccountabilityChallengeRow> {
+  final String id;
+  final String groupId;
+  final String title;
+  final String? description;
+  final String metric;
+  final int target;
+  final String startDate;
+  final String endDate;
+  final DateTime createdAt;
+  const AccountabilityChallengeRow({
+    required this.id,
+    required this.groupId,
+    required this.title,
+    this.description,
+    required this.metric,
+    required this.target,
+    required this.startDate,
+    required this.endDate,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['metric'] = Variable<String>(metric);
+    map['target'] = Variable<int>(target);
+    map['start_date'] = Variable<String>(startDate);
+    map['end_date'] = Variable<String>(endDate);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AccountabilityChallengesCompanion toCompanion(bool nullToAbsent) {
+    return AccountabilityChallengesCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      title: Value(title),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      metric: Value(metric),
+      target: Value(target),
+      startDate: Value(startDate),
+      endDate: Value(endDate),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AccountabilityChallengeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountabilityChallengeRow(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String?>(json['description']),
+      metric: serializer.fromJson<String>(json['metric']),
+      target: serializer.fromJson<int>(json['target']),
+      startDate: serializer.fromJson<String>(json['startDate']),
+      endDate: serializer.fromJson<String>(json['endDate']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String?>(description),
+      'metric': serializer.toJson<String>(metric),
+      'target': serializer.toJson<int>(target),
+      'startDate': serializer.toJson<String>(startDate),
+      'endDate': serializer.toJson<String>(endDate),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AccountabilityChallengeRow copyWith({
+    String? id,
+    String? groupId,
+    String? title,
+    Value<String?> description = const Value.absent(),
+    String? metric,
+    int? target,
+    String? startDate,
+    String? endDate,
+    DateTime? createdAt,
+  }) => AccountabilityChallengeRow(
+    id: id ?? this.id,
+    groupId: groupId ?? this.groupId,
+    title: title ?? this.title,
+    description: description.present ? description.value : this.description,
+    metric: metric ?? this.metric,
+    target: target ?? this.target,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate ?? this.endDate,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AccountabilityChallengeRow copyWithCompanion(
+    AccountabilityChallengesCompanion data,
+  ) {
+    return AccountabilityChallengeRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      title: data.title.present ? data.title.value : this.title,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      metric: data.metric.present ? data.metric.value : this.metric,
+      target: data.target.present ? data.target.value : this.target,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountabilityChallengeRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('metric: $metric, ')
+          ..write('target: $target, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    groupId,
+    title,
+    description,
+    metric,
+    target,
+    startDate,
+    endDate,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountabilityChallengeRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.metric == this.metric &&
+          other.target == this.target &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
+          other.createdAt == this.createdAt);
+}
+
+class AccountabilityChallengesCompanion
+    extends UpdateCompanion<AccountabilityChallengeRow> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> title;
+  final Value<String?> description;
+  final Value<String> metric;
+  final Value<int> target;
+  final Value<String> startDate;
+  final Value<String> endDate;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AccountabilityChallengesCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.metric = const Value.absent(),
+    this.target = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountabilityChallengesCompanion.insert({
+    required String id,
+    required String groupId,
+    required String title,
+    this.description = const Value.absent(),
+    required String metric,
+    required int target,
+    required String startDate,
+    required String endDate,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       groupId = Value(groupId),
+       title = Value(title),
+       metric = Value(metric),
+       target = Value(target),
+       startDate = Value(startDate),
+       endDate = Value(endDate),
+       createdAt = Value(createdAt);
+  static Insertable<AccountabilityChallengeRow> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? metric,
+    Expression<int>? target,
+    Expression<String>? startDate,
+    Expression<String>? endDate,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (metric != null) 'metric': metric,
+      if (target != null) 'target': target,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountabilityChallengesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? groupId,
+    Value<String>? title,
+    Value<String?>? description,
+    Value<String>? metric,
+    Value<int>? target,
+    Value<String>? startDate,
+    Value<String>? endDate,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return AccountabilityChallengesCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      metric: metric ?? this.metric,
+      target: target ?? this.target,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (metric.present) {
+      map['metric'] = Variable<String>(metric.value);
+    }
+    if (target.present) {
+      map['target'] = Variable<int>(target.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<String>(endDate.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountabilityChallengesCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('metric: $metric, ')
+          ..write('target: $target, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5301,6 +6685,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AchievementsTable achievements = $AchievementsTable(this);
   late final $ChallengeCompletionsTable challengeCompletions =
       $ChallengeCompletionsTable(this);
+  late final $AccountabilityGroupsTable accountabilityGroups =
+      $AccountabilityGroupsTable(this);
+  late final $AccountabilityMembersTable accountabilityMembers =
+      $AccountabilityMembersTable(this);
+  late final $AccountabilityChallengesTable accountabilityChallenges =
+      $AccountabilityChallengesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5317,6 +6707,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     xpEvents,
     achievements,
     challengeCompletions,
+    accountabilityGroups,
+    accountabilityMembers,
+    accountabilityChallenges,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5368,6 +6761,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('weekly_priorities', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'accountability_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('accountability_members', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'accountability_groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('accountability_challenges', kind: UpdateKind.delete),
+      ],
     ),
   ]);
 }
@@ -5704,6 +7113,8 @@ typedef $$CommitmentsTableCreateCompanionBuilder =
       Value<Priority> priority,
       Value<CommitmentStatus> status,
       Value<String?> dueDate,
+      Value<int?> plannedStartMinutes,
+      Value<int?> plannedDurationMinutes,
       required String startDate,
       Value<String?> endDate,
       Value<RecurrenceType> recurrenceType,
@@ -5726,6 +7137,8 @@ typedef $$CommitmentsTableUpdateCompanionBuilder =
       Value<Priority> priority,
       Value<CommitmentStatus> status,
       Value<String?> dueDate,
+      Value<int?> plannedStartMinutes,
+      Value<int?> plannedDurationMinutes,
       Value<String> startDate,
       Value<String?> endDate,
       Value<RecurrenceType> recurrenceType,
@@ -5893,6 +7306,16 @@ class $$CommitmentsTableFilterComposer
 
   ColumnFilters<String> get dueDate => $composableBuilder(
     column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get plannedStartMinutes => $composableBuilder(
+    column: $table.plannedStartMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get plannedDurationMinutes => $composableBuilder(
+    column: $table.plannedDurationMinutes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6133,6 +7556,16 @@ class $$CommitmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get plannedStartMinutes => $composableBuilder(
+    column: $table.plannedStartMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get plannedDurationMinutes => $composableBuilder(
+    column: $table.plannedDurationMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get startDate => $composableBuilder(
     column: $table.startDate,
     builder: (column) => ColumnOrderings(column),
@@ -6254,6 +7687,16 @@ class $$CommitmentsTableAnnotationComposer
 
   GeneratedColumn<String> get dueDate =>
       $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<int> get plannedStartMinutes => $composableBuilder(
+    column: $table.plannedStartMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get plannedDurationMinutes => $composableBuilder(
+    column: $table.plannedDurationMinutes,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get startDate =>
       $composableBuilder(column: $table.startDate, builder: (column) => column);
@@ -6484,6 +7927,8 @@ class $$CommitmentsTableTableManager
                 Value<Priority> priority = const Value.absent(),
                 Value<CommitmentStatus> status = const Value.absent(),
                 Value<String?> dueDate = const Value.absent(),
+                Value<int?> plannedStartMinutes = const Value.absent(),
+                Value<int?> plannedDurationMinutes = const Value.absent(),
                 Value<String> startDate = const Value.absent(),
                 Value<String?> endDate = const Value.absent(),
                 Value<RecurrenceType> recurrenceType = const Value.absent(),
@@ -6504,6 +7949,8 @@ class $$CommitmentsTableTableManager
                 priority: priority,
                 status: status,
                 dueDate: dueDate,
+                plannedStartMinutes: plannedStartMinutes,
+                plannedDurationMinutes: plannedDurationMinutes,
                 startDate: startDate,
                 endDate: endDate,
                 recurrenceType: recurrenceType,
@@ -6526,6 +7973,8 @@ class $$CommitmentsTableTableManager
                 Value<Priority> priority = const Value.absent(),
                 Value<CommitmentStatus> status = const Value.absent(),
                 Value<String?> dueDate = const Value.absent(),
+                Value<int?> plannedStartMinutes = const Value.absent(),
+                Value<int?> plannedDurationMinutes = const Value.absent(),
                 required String startDate,
                 Value<String?> endDate = const Value.absent(),
                 Value<RecurrenceType> recurrenceType = const Value.absent(),
@@ -6546,6 +7995,8 @@ class $$CommitmentsTableTableManager
                 priority: priority,
                 status: status,
                 dueDate: dueDate,
+                plannedStartMinutes: plannedStartMinutes,
+                plannedDurationMinutes: plannedDurationMinutes,
                 startDate: startDate,
                 endDate: endDate,
                 recurrenceType: recurrenceType,
@@ -9477,6 +10928,1204 @@ typedef $$ChallengeCompletionsTableProcessedTableManager =
       ChallengeCompletionRow,
       PrefetchHooks Function()
     >;
+typedef $$AccountabilityGroupsTableCreateCompanionBuilder =
+    AccountabilityGroupsCompanion Function({
+      required String id,
+      required String name,
+      Value<String?> description,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$AccountabilityGroupsTableUpdateCompanionBuilder =
+    AccountabilityGroupsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String?> description,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$AccountabilityGroupsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AccountabilityGroupsTable,
+          AccountabilityGroupRow
+        > {
+  $$AccountabilityGroupsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<
+    $AccountabilityMembersTable,
+    List<AccountabilityMemberRow>
+  >
+  _accountabilityMembersRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.accountabilityMembers,
+        aliasName:
+            'accountability_groups__id__accountability_members__group_id',
+      );
+
+  $$AccountabilityMembersTableProcessedTableManager
+  get accountabilityMembersRefs {
+    final manager = $$AccountabilityMembersTableTableManager(
+      $_db,
+      $_db.accountabilityMembers,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _accountabilityMembersRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $AccountabilityChallengesTable,
+    List<AccountabilityChallengeRow>
+  >
+  _accountabilityChallengesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.accountabilityChallenges,
+        aliasName:
+            'accountability_groups__id__accountability_challenges__group_id',
+      );
+
+  $$AccountabilityChallengesTableProcessedTableManager
+  get accountabilityChallengesRefs {
+    final manager = $$AccountabilityChallengesTableTableManager(
+      $_db,
+      $_db.accountabilityChallenges,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _accountabilityChallengesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$AccountabilityGroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountabilityGroupsTable> {
+  $$AccountabilityGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> accountabilityMembersRefs(
+    Expression<bool> Function($$AccountabilityMembersTableFilterComposer f) f,
+  ) {
+    final $$AccountabilityMembersTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.accountabilityMembers,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityMembersTableFilterComposer(
+                $db: $db,
+                $table: $db.accountabilityMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> accountabilityChallengesRefs(
+    Expression<bool> Function($$AccountabilityChallengesTableFilterComposer f)
+    f,
+  ) {
+    final $$AccountabilityChallengesTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.accountabilityChallenges,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityChallengesTableFilterComposer(
+                $db: $db,
+                $table: $db.accountabilityChallenges,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$AccountabilityGroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountabilityGroupsTable> {
+  $$AccountabilityGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AccountabilityGroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountabilityGroupsTable> {
+  $$AccountabilityGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> accountabilityMembersRefs<T extends Object>(
+    Expression<T> Function($$AccountabilityMembersTableAnnotationComposer a) f,
+  ) {
+    final $$AccountabilityMembersTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.accountabilityMembers,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityMembersTableAnnotationComposer(
+                $db: $db,
+                $table: $db.accountabilityMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> accountabilityChallengesRefs<T extends Object>(
+    Expression<T> Function($$AccountabilityChallengesTableAnnotationComposer a)
+    f,
+  ) {
+    final $$AccountabilityChallengesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.accountabilityChallenges,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityChallengesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.accountabilityChallenges,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$AccountabilityGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AccountabilityGroupsTable,
+          AccountabilityGroupRow,
+          $$AccountabilityGroupsTableFilterComposer,
+          $$AccountabilityGroupsTableOrderingComposer,
+          $$AccountabilityGroupsTableAnnotationComposer,
+          $$AccountabilityGroupsTableCreateCompanionBuilder,
+          $$AccountabilityGroupsTableUpdateCompanionBuilder,
+          (AccountabilityGroupRow, $$AccountabilityGroupsTableReferences),
+          AccountabilityGroupRow,
+          PrefetchHooks Function({
+            bool accountabilityMembersRefs,
+            bool accountabilityChallengesRefs,
+          })
+        > {
+  $$AccountabilityGroupsTableTableManager(
+    _$AppDatabase db,
+    $AccountabilityGroupsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountabilityGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AccountabilityGroupsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AccountabilityGroupsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountabilityGroupsCompanion(
+                id: id,
+                name: name,
+                description: description,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String?> description = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AccountabilityGroupsCompanion.insert(
+                id: id,
+                name: name,
+                description: description,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $AccountabilityGroupsTable,
+                    AccountabilityGroupRow
+                  >(table),
+                  $$AccountabilityGroupsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                accountabilityMembersRefs = false,
+                accountabilityChallengesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (accountabilityMembersRefs) db.accountabilityMembers,
+                    if (accountabilityChallengesRefs)
+                      db.accountabilityChallenges,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (accountabilityMembersRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AccountabilityGroupRow,
+                          $AccountabilityGroupsTable,
+                          AccountabilityMemberRow,
+                          $AccountabilityMembersTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountabilityGroupsTableReferences
+                              ._accountabilityMembersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountabilityGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).accountabilityMembersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
+                      if (accountabilityChallengesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AccountabilityGroupRow,
+                          $AccountabilityGroupsTable,
+                          AccountabilityChallengeRow,
+                          $AccountabilityChallengesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountabilityGroupsTableReferences
+                              ._accountabilityChallengesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountabilityGroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).accountabilityChallengesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'group_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$AccountabilityGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AccountabilityGroupsTable,
+      AccountabilityGroupRow,
+      $$AccountabilityGroupsTableFilterComposer,
+      $$AccountabilityGroupsTableOrderingComposer,
+      $$AccountabilityGroupsTableAnnotationComposer,
+      $$AccountabilityGroupsTableCreateCompanionBuilder,
+      $$AccountabilityGroupsTableUpdateCompanionBuilder,
+      (AccountabilityGroupRow, $$AccountabilityGroupsTableReferences),
+      AccountabilityGroupRow,
+      PrefetchHooks Function({
+        bool accountabilityMembersRefs,
+        bool accountabilityChallengesRefs,
+      })
+    >;
+typedef $$AccountabilityMembersTableCreateCompanionBuilder =
+    AccountabilityMembersCompanion Function({
+      required String id,
+      required String groupId,
+      required String displayName,
+      Value<String> role,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$AccountabilityMembersTableUpdateCompanionBuilder =
+    AccountabilityMembersCompanion Function({
+      Value<String> id,
+      Value<String> groupId,
+      Value<String> displayName,
+      Value<String> role,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$AccountabilityMembersTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AccountabilityMembersTable,
+          AccountabilityMemberRow
+        > {
+  $$AccountabilityMembersTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountabilityGroupsTable _groupIdTable(_$AppDatabase db) =>
+      db.accountabilityGroups.createAlias(
+        'accountability_members__group_id__accountability_groups__id',
+      );
+
+  $$AccountabilityGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$AccountabilityGroupsTableTableManager(
+      $_db,
+      $_db.accountabilityGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AccountabilityMembersTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountabilityMembersTable> {
+  $$AccountabilityMembersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountabilityGroupsTableFilterComposer get groupId {
+    final $$AccountabilityGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.accountabilityGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountabilityGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.accountabilityGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountabilityMembersTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountabilityMembersTable> {
+  $$AccountabilityMembersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountabilityGroupsTableOrderingComposer get groupId {
+    final $$AccountabilityGroupsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.groupId,
+          referencedTable: $db.accountabilityGroups,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityGroupsTableOrderingComposer(
+                $db: $db,
+                $table: $db.accountabilityGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AccountabilityMembersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountabilityMembersTable> {
+  $$AccountabilityMembersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$AccountabilityGroupsTableAnnotationComposer get groupId {
+    final $$AccountabilityGroupsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.groupId,
+          referencedTable: $db.accountabilityGroups,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityGroupsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.accountabilityGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AccountabilityMembersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AccountabilityMembersTable,
+          AccountabilityMemberRow,
+          $$AccountabilityMembersTableFilterComposer,
+          $$AccountabilityMembersTableOrderingComposer,
+          $$AccountabilityMembersTableAnnotationComposer,
+          $$AccountabilityMembersTableCreateCompanionBuilder,
+          $$AccountabilityMembersTableUpdateCompanionBuilder,
+          (AccountabilityMemberRow, $$AccountabilityMembersTableReferences),
+          AccountabilityMemberRow,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$AccountabilityMembersTableTableManager(
+    _$AppDatabase db,
+    $AccountabilityMembersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountabilityMembersTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$AccountabilityMembersTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AccountabilityMembersTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> groupId = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<String> role = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountabilityMembersCompanion(
+                id: id,
+                groupId: groupId,
+                displayName: displayName,
+                role: role,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String groupId,
+                required String displayName,
+                Value<String> role = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AccountabilityMembersCompanion.insert(
+                id: id,
+                groupId: groupId,
+                displayName: displayName,
+                role: role,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $AccountabilityMembersTable,
+                    AccountabilityMemberRow
+                  >(table),
+                  $$AccountabilityMembersTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable: $$AccountabilityMembersTableReferences
+                            ._groupIdTable(db),
+                        referencedColumn: $$AccountabilityMembersTableReferences
+                            ._groupIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AccountabilityMembersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AccountabilityMembersTable,
+      AccountabilityMemberRow,
+      $$AccountabilityMembersTableFilterComposer,
+      $$AccountabilityMembersTableOrderingComposer,
+      $$AccountabilityMembersTableAnnotationComposer,
+      $$AccountabilityMembersTableCreateCompanionBuilder,
+      $$AccountabilityMembersTableUpdateCompanionBuilder,
+      (AccountabilityMemberRow, $$AccountabilityMembersTableReferences),
+      AccountabilityMemberRow,
+      PrefetchHooks Function({bool groupId})
+    >;
+typedef $$AccountabilityChallengesTableCreateCompanionBuilder =
+    AccountabilityChallengesCompanion Function({
+      required String id,
+      required String groupId,
+      required String title,
+      Value<String?> description,
+      required String metric,
+      required int target,
+      required String startDate,
+      required String endDate,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$AccountabilityChallengesTableUpdateCompanionBuilder =
+    AccountabilityChallengesCompanion Function({
+      Value<String> id,
+      Value<String> groupId,
+      Value<String> title,
+      Value<String?> description,
+      Value<String> metric,
+      Value<int> target,
+      Value<String> startDate,
+      Value<String> endDate,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$AccountabilityChallengesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AccountabilityChallengesTable,
+          AccountabilityChallengeRow
+        > {
+  $$AccountabilityChallengesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AccountabilityGroupsTable _groupIdTable(_$AppDatabase db) =>
+      db.accountabilityGroups.createAlias(
+        'accountability_challenges__group_id__accountability_groups__id',
+      );
+
+  $$AccountabilityGroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<String>('group_id')!;
+
+    final manager = $$AccountabilityGroupsTableTableManager(
+      $_db,
+      $_db.accountabilityGroups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AccountabilityChallengesTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountabilityChallengesTable> {
+  $$AccountabilityChallengesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metric => $composableBuilder(
+    column: $table.metric,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountabilityGroupsTableFilterComposer get groupId {
+    final $$AccountabilityGroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.accountabilityGroups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountabilityGroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.accountabilityGroups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountabilityChallengesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountabilityChallengesTable> {
+  $$AccountabilityChallengesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metric => $composableBuilder(
+    column: $table.metric,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountabilityGroupsTableOrderingComposer get groupId {
+    final $$AccountabilityGroupsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.groupId,
+          referencedTable: $db.accountabilityGroups,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityGroupsTableOrderingComposer(
+                $db: $db,
+                $table: $db.accountabilityGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AccountabilityChallengesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountabilityChallengesTable> {
+  $$AccountabilityChallengesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get metric =>
+      $composableBuilder(column: $table.metric, builder: (column) => column);
+
+  GeneratedColumn<int> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<String> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$AccountabilityGroupsTableAnnotationComposer get groupId {
+    final $$AccountabilityGroupsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.groupId,
+          referencedTable: $db.accountabilityGroups,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountabilityGroupsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.accountabilityGroups,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$AccountabilityChallengesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AccountabilityChallengesTable,
+          AccountabilityChallengeRow,
+          $$AccountabilityChallengesTableFilterComposer,
+          $$AccountabilityChallengesTableOrderingComposer,
+          $$AccountabilityChallengesTableAnnotationComposer,
+          $$AccountabilityChallengesTableCreateCompanionBuilder,
+          $$AccountabilityChallengesTableUpdateCompanionBuilder,
+          (
+            AccountabilityChallengeRow,
+            $$AccountabilityChallengesTableReferences,
+          ),
+          AccountabilityChallengeRow,
+          PrefetchHooks Function({bool groupId})
+        > {
+  $$AccountabilityChallengesTableTableManager(
+    _$AppDatabase db,
+    $AccountabilityChallengesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountabilityChallengesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$AccountabilityChallengesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AccountabilityChallengesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> groupId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String> metric = const Value.absent(),
+                Value<int> target = const Value.absent(),
+                Value<String> startDate = const Value.absent(),
+                Value<String> endDate = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountabilityChallengesCompanion(
+                id: id,
+                groupId: groupId,
+                title: title,
+                description: description,
+                metric: metric,
+                target: target,
+                startDate: startDate,
+                endDate: endDate,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String groupId,
+                required String title,
+                Value<String?> description = const Value.absent(),
+                required String metric,
+                required int target,
+                required String startDate,
+                required String endDate,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AccountabilityChallengesCompanion.insert(
+                id: id,
+                groupId: groupId,
+                title: title,
+                description: description,
+                metric: metric,
+                target: target,
+                startDate: startDate,
+                endDate: endDate,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $AccountabilityChallengesTable,
+                    AccountabilityChallengeRow
+                  >(table),
+                  $$AccountabilityChallengesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.groupId,
+                        referencedTable:
+                            $$AccountabilityChallengesTableReferences
+                                ._groupIdTable(db),
+                        referencedColumn:
+                            $$AccountabilityChallengesTableReferences
+                                ._groupIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AccountabilityChallengesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AccountabilityChallengesTable,
+      AccountabilityChallengeRow,
+      $$AccountabilityChallengesTableFilterComposer,
+      $$AccountabilityChallengesTableOrderingComposer,
+      $$AccountabilityChallengesTableAnnotationComposer,
+      $$AccountabilityChallengesTableCreateCompanionBuilder,
+      $$AccountabilityChallengesTableUpdateCompanionBuilder,
+      (AccountabilityChallengeRow, $$AccountabilityChallengesTableReferences),
+      AccountabilityChallengeRow,
+      PrefetchHooks Function({bool groupId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9503,4 +12152,13 @@ class $AppDatabaseManager {
       $$AchievementsTableTableManager(_db, _db.achievements);
   $$ChallengeCompletionsTableTableManager get challengeCompletions =>
       $$ChallengeCompletionsTableTableManager(_db, _db.challengeCompletions);
+  $$AccountabilityGroupsTableTableManager get accountabilityGroups =>
+      $$AccountabilityGroupsTableTableManager(_db, _db.accountabilityGroups);
+  $$AccountabilityMembersTableTableManager get accountabilityMembers =>
+      $$AccountabilityMembersTableTableManager(_db, _db.accountabilityMembers);
+  $$AccountabilityChallengesTableTableManager get accountabilityChallenges =>
+      $$AccountabilityChallengesTableTableManager(
+        _db,
+        _db.accountabilityChallenges,
+      );
 }

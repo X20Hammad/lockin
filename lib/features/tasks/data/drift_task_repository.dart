@@ -193,6 +193,8 @@ final class DriftTaskRepository implements TaskRepository {
     CalendarDate? dueDate,
     Priority priority = Priority.none,
     String? categoryId,
+    int? plannedStartMinutes,
+    int? plannedDurationMinutes,
   }) async {
     final cleanedTitle = title.trim();
     if (cleanedTitle.isEmpty || cleanedTitle.length > 120)
@@ -209,6 +211,8 @@ final class DriftTaskRepository implements TaskRepository {
       categoryId: categoryId,
       priority: priority,
       dueDate: dueDate,
+      plannedStartMinutes: plannedStartMinutes,
+      plannedDurationMinutes: plannedDurationMinutes,
       startDate: CalendarDate.today(clock),
       recurrence: Recurrence.none(),
       createdAt: now,

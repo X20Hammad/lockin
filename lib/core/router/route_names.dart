@@ -34,6 +34,12 @@ abstract final class RouteNames {
 
   /// Local profile and personalization route.
   static const String profile = 'profile';
+
+  /// Smart calendar route.
+  static const String calendar = 'calendar';
+
+  /// Local accountability route.
+  static const String accountability = 'accountability';
 }
 
 /// Static URL route paths.
@@ -85,4 +91,10 @@ abstract final class RoutePaths {
 
   /// Local profile and gamification route.
   static const String profile = '/profile';
+
+  /// Smart calendar route.
+  static const String calendar = '/calendar';
+
+  /// Local accountability route.
+  static const String accountability = '/accountability';
 }

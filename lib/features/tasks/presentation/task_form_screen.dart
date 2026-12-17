@@ -24,10 +24,11 @@ import '../domain/task_item.dart';
 /// Full-screen task editor.
 class TaskFormScreen extends ConsumerStatefulWidget {
   /// Creates a new task form or loads [taskId] for editing.
-  const TaskFormScreen({super.key, this.taskId});
+  const TaskFormScreen({super.key, this.taskId, this.initialDueDate});
 
   /// ID of the task being edited.
   final String? taskId;
+  final CalendarDate? initialDueDate;
   @override
   ConsumerState<TaskFormScreen> createState() => _TaskFormScreenState();
 }
@@ -37,6 +38,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   late final TextEditingController _title;
   late final TextEditingController _notes;
   CalendarDate? _due;
+  int? _plannedStartMinutes;
+  int? _plannedDurationMinutes;
   Priority _priority = Priority.none;
   String? _category;
   String? _error;
@@ -46,11 +49,25 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   TaskItem? _item;
   bool _reminderEnabled = false;
   DateTime? _reminderAt;
+
+  String _formatMinutes(int minutes) {
+    final hour = minutes ~/ 60;
+    final minute = minutes % 60;
+    final suffix = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour == 0
+        ? 12
+        : hour > 12
+        ? hour - 12
+        : hour;
+    return '$displayHour:${minute.toString().padLeft(2, '0')} $suffix';
+  }
+
   @override
   void initState() {
     super.initState();
     _title = TextEditingController()..addListener(_markDirty);
     _notes = TextEditingController()..addListener(_markDirty);
+    _due = widget.initialDueDate;
     _loaded = widget.taskId == null;
     if (widget.taskId != null)
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
@@ -80,6 +97,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
               _title.text = item.commitment.title;
               _notes.text = item.commitment.notes ?? '';
               _due = item.commitment.dueDate;
+              _plannedStartMinutes = item.commitment.plannedStartMinutes;
+              _plannedDurationMinutes = item.commitment.plannedDurationMinutes;
               _priority = item.commitment.priority;
               _category = item.commitment.categoryId;
               _reminderEnabled = reminder?.enabled ?? false;
@@ -153,6 +172,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             dueDate: _due,
             priority: _priority,
             categoryId: _category,
+            plannedStartMinutes: _plannedStartMinutes,
+            plannedDurationMinutes: _plannedDurationMinutes,
           );
       try {
         final reminders = ref.read(reminderRepositoryProvider);
@@ -510,6 +531,78 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                         _changeDue(CalendarDate.fromDateTime(picked));
                     },
                     child: const Text('Pick a date'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Time block (optional)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int?>(
+                      initialValue: _plannedStartMinutes,
+                      decoration: const InputDecoration(
+                        labelText: 'Start time',
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('No time'),
+                        ),
+                        for (
+                          var minutes = 6 * 60;
+                          minutes <= 23 * 60;
+                          minutes += 30
+                        )
+                          DropdownMenuItem<int?>(
+                            value: minutes,
+                            child: Text(_formatMinutes(minutes)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _plannedStartMinutes = value;
+                          if (value == null) _plannedDurationMinutes = null;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<int?>(
+                      initialValue: _plannedDurationMinutes,
+                      decoration: const InputDecoration(labelText: 'Duration'),
+                      items: const [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('No duration'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 30,
+                          child: Text('30 min'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 60,
+                          child: Text('1 hour'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 90,
+                          child: Text('1 hr 30 min'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 120,
+                          child: Text('2 hours'),
+                        ),
+                      ],
+                      onChanged: _plannedStartMinutes == null
+                          ? null
+                          : (value) =>
+                                setState(() => _plannedDurationMinutes = value),
+                    ),
                   ),
                 ],
               ),

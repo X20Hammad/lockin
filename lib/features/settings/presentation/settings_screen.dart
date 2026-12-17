@@ -98,6 +98,21 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push(RoutePaths.profile),
               ),
             ),
+            const SizedBox(height: AppConstants.spacing12),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.groups_outlined,
+                  color: colorScheme.secondary,
+                ),
+                title: const Text('Accountability groups'),
+                subtitle: const Text(
+                  'Local group members and productivity challenges',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(RoutePaths.accountability),
+              ),
+            ),
             const SizedBox(height: AppConstants.spacing32),
             const LockinSectionHeading(
               title: 'Appearance',

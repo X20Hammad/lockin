@@ -40,6 +40,8 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
     CalendarDate? dueDate,
     required Priority priority,
     String? categoryId,
+    int? plannedStartMinutes,
+    int? plannedDurationMinutes,
   }) async {
     final clean = title.trim();
     if (clean.isEmpty || clean.length > 120)
@@ -57,6 +59,8 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
           dueDate: dueDate,
           priority: priority,
           categoryId: categoryId,
+          plannedStartMinutes: plannedStartMinutes,
+          plannedDurationMinutes: plannedDurationMinutes,
         );
         savedId = created.id;
         return repository.getById(created.id);
@@ -73,6 +77,10 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
         priority: priority,
         categoryId: categoryId,
         clearCategoryId: categoryId == null,
+        plannedStartMinutes: plannedStartMinutes,
+        clearPlannedStart: plannedStartMinutes == null,
+        plannedDurationMinutes: plannedDurationMinutes,
+        clearPlannedDuration: plannedDurationMinutes == null,
       );
       await repository.update(updated);
       savedId = id;

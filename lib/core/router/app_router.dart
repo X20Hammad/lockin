@@ -21,6 +21,9 @@ import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/calendar/presentation/calendar_screen.dart';
+import '../domain/calendar_date.dart';
+import '../../features/accountability/presentation/accountability_screen.dart';
 import 'route_names.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -68,7 +71,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: RoutePaths.taskNew,
                     name: RouteNames.taskNew,
                     parentNavigatorKey: _rootNavigatorKey,
-                    builder: (context, state) => const TaskFormScreen(),
+                    builder: (context, state) {
+                      final due = state.uri.queryParameters['due'];
+                      return TaskFormScreen(
+                        initialDueDate: due == null
+                            ? null
+                            : (() {
+                                try {
+                                  return CalendarDate.parse(due);
+                                } on FormatException {
+                                  return null;
+                                }
+                              })(),
+                      );
+                    },
                   ),
                   GoRoute(
                     path: RoutePaths.taskId,
@@ -194,6 +210,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: RouteNames.profile,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.calendar,
+        name: RouteNames.calendar,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: const CalendarScreen(),
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 180),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            if (MediaQuery.disableAnimationsOf(context)) return child;
+            return FadeTransition(opacity: animation, child: child);
+          },
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.accountability,
+        name: RouteNames.accountability,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const AccountabilityScreen(),
       ),
       GoRoute(
         path: RoutePaths.weeklyReview,

@@ -16,6 +16,9 @@ import 'tables/weekly_priorities.dart';
 import 'tables/xp_events.dart';
 import 'tables/achievements.dart';
 import 'tables/challenge_completions.dart';
+import 'tables/accountability_groups.dart';
+import 'tables/accountability_members.dart';
+import 'tables/accountability_challenges.dart';
 part 'app_database.g.dart';
 
 /// Local database for commitments, completion history, priorities, reminders, and focus sessions.
@@ -32,6 +35,9 @@ part 'app_database.g.dart';
     XpEvents,
     Achievements,
     ChallengeCompletions,
+    AccountabilityGroups,
+    AccountabilityMembers,
+    AccountabilityChallenges,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -46,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forExecutor(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -77,6 +83,15 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(xpEvents);
         await m.createTable(achievements);
         await m.createTable(challengeCompletions);
+      }
+      if (from < 9) {
+        await m.addColumn(commitments, commitments.plannedStartMinutes);
+        await m.addColumn(commitments, commitments.plannedDurationMinutes);
+      }
+      if (from < 10) {
+        await m.createTable(accountabilityGroups);
+        await m.createTable(accountabilityMembers);
+        await m.createTable(accountabilityChallenges);
       }
     },
   );

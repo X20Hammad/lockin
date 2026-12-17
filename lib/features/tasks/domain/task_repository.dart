@@ -24,6 +24,8 @@ abstract interface class TaskRepository {
     CalendarDate? dueDate,
     Priority priority = Priority.none,
     String? categoryId,
+    int? plannedStartMinutes,
+    int? plannedDurationMinutes,
   });
 
   /// Updates an existing task commitment.
