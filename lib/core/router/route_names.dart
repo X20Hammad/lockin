@@ -23,6 +23,9 @@ abstract final class RouteNames {
 
   /// Full-screen focus session route.
   static const String focus = 'focus';
+
+  /// Android app-blocking settings and app selection.
+  static const String focusApps = 'focus-apps';
 }
 
 /// Static URL route paths.
@@ -60,6 +63,9 @@ abstract final class RoutePaths {
 
   /// Full-screen focus entry point.
   static const String focus = '/focus';
+
+  /// Android app-blocking settings and app selection.
+  static const String focusApps = '/focus/apps';
 
   /// Builds a focus route preselected for a task.
   static String focusForTask(String taskId) => '/focus?taskId=$taskId';

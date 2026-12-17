@@ -12,11 +12,11 @@ import '../../../core/domain/exceptions.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/utils/date_labels.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../../reminders/application/reminder_providers.dart';
-import '../../reminders/data/local_notification_service.dart';
 import '../application/task_form_controller.dart';
 import '../application/tasks_providers.dart';
 import '../domain/task_item.dart';
@@ -161,12 +161,15 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
         } else if (widget.taskId != null) {
           await reminders.disable(taskId);
         }
-      } on Exception {
+      } on Exception catch (error) {
+        NotificationLog.error('Task reminder scheduling failed: $error');
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Task saved, but its reminder could not be scheduled.',
+                error is ValidationException
+                    ? 'Task saved, but the reminder failed: ${error.message}'
+                    : 'Task saved, but its reminder could not be scheduled.',
               ),
             ),
           );
@@ -213,17 +216,27 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       ),
     );
     if (accepted != true || !mounted) return;
-    final granted = await ref
-        .read(localNotificationServiceProvider)
-        .requestPermission();
+    final notifications = ref.read(localNotificationServiceProvider);
+    bool granted;
+    try {
+      granted = await notifications.requestPermission();
+    } catch (error) {
+      NotificationLog.error('Task reminder permission request failed: $error');
+      granted = false;
+    }
     if (!granted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Notifications are off. You can still use Lockin without reminders.',
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Notifications are off, so this reminder cannot be delivered.',
+            ),
+            action: SnackBarAction(
+              label: 'Open settings',
+              onPressed: notifications.openNotificationSettings,
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
     final now = ref.read(clockProvider).now().toLocal();

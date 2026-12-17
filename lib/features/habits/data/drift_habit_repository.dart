@@ -16,6 +16,7 @@ import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/domain/recurrence.dart';
 import '../../../core/domain/repositories/completion_repository.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../reminders/domain/reminder_repository.dart';
 import '../domain/habit_item.dart';
 import '../domain/habit_query.dart';
@@ -217,8 +218,9 @@ final class DriftHabitRepository implements HabitRepository {
     if (changed == 0) throw const NotFoundException('Habit not found.');
     try {
       await reminders?.refreshForCommitment(value.id);
-    } catch (_) {
-      /* Scheduling errors must not reject a valid habit update. */
+    } catch (error) {
+      // Scheduling errors must not reject a valid habit update.
+      NotificationLog.error('Reminder update for habit ${value.id} failed: $error');
     }
     return value;
   }
@@ -240,8 +242,9 @@ final class DriftHabitRepository implements HabitRepository {
     if (changed == 0) throw const NotFoundException('Habit not found.');
     try {
       await reminders?.disable(id);
-    } catch (_) {
-      /* Archived habits are also filtered during schedule restoration. */
+    } catch (error) {
+      // Archived habits are also filtered during schedule restoration.
+      NotificationLog.error('Disabling reminder for archived habit failed: $error');
     }
   }
 
@@ -249,8 +252,9 @@ final class DriftHabitRepository implements HabitRepository {
   Future<void> delete(String id) async {
     try {
       await reminders?.remove(id);
-    } catch (_) {
-      /* The commitment cascade deletes the reminder row. */
+    } catch (error) {
+      // The commitment cascade deletes the reminder row.
+      NotificationLog.error('Removing reminder for deleted habit failed: $error');
     }
     final changed =
         await (database.delete(database.commitments)..where(
@@ -274,8 +278,11 @@ final class DriftHabitRepository implements HabitRepository {
       await completionRepository.remove(habitId, date);
       try {
         await reminders?.refreshForCommitment(habitId);
-      } catch (_) {
-        /* Keep completion controls available offline. */
+      } catch (error) {
+        // Keep completion controls available offline.
+        NotificationLog.error(
+          'Reminder refresh after clearing completion failed: $error',
+        );
       }
       return;
     }
@@ -287,8 +294,11 @@ final class DriftHabitRepository implements HabitRepository {
     );
     try {
       await reminders?.refreshForCommitment(habitId);
-    } catch (_) {
-      /* Keep completion controls available offline. */
+    } catch (error) {
+      // Keep completion controls available offline.
+      NotificationLog.error(
+        'Reminder refresh after recording completion failed: $error',
+      );
     }
   }
 
@@ -297,8 +307,11 @@ final class DriftHabitRepository implements HabitRepository {
     await completionRepository.remove(habitId, date);
     try {
       await reminders?.refreshForCommitment(habitId);
-    } catch (_) {
-      /* Keep history edits available when notifications fail. */
+    } catch (error) {
+      // Keep history edits available when notifications fail.
+      NotificationLog.error(
+        'Reminder refresh after history edit failed: $error',
+      );
     }
   }
 }

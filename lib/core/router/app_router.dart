@@ -13,6 +13,7 @@ import '../../features/tasks/presentation/tasks_screen.dart';
 import '../../features/tasks/presentation/task_form_screen.dart';
 import '../../features/today/presentation/today_screen.dart';
 import '../../features/focus/presentation/focus_screen.dart';
+import '../../features/focus/presentation/focus_apps_screen.dart';
 import '../../features/weekly_review/presentation/weekly_review_screen.dart';
 import 'route_names.dart';
 
@@ -154,6 +155,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             );
           },
         ),
+      ),
+      GoRoute(
+        path: RoutePaths.focusApps,
+        name: RouteNames.focusApps,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const FocusAppsScreen(),
       ),
       GoRoute(
         path: RoutePaths.weeklyReview,

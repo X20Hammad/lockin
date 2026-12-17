@@ -69,7 +69,7 @@ class FocusControls extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: busy ? null : onFinish,
           icon: const Icon(Icons.stop),
-          label: const Text('Finish'),
+          label: const Text('End session'),
         ),
         TextButton.icon(
           onPressed: busy ? null : onCancel,

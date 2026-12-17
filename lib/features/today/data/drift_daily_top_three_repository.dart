@@ -105,8 +105,8 @@ final class DriftDailyTopThreeRepository implements DailyTopThreeRepository {
       final selection = result.readTable(database.dailyTopThree);
       final commitment = result.readTableOrNull(database.commitments);
       if (commitment == null ||
-          commitment.type != CommitmentType.task.name ||
-          commitment.status != CommitmentStatus.active.name) {
+          commitment.type != CommitmentType.task ||
+          commitment.status != CommitmentStatus.active) {
         continue;
       }
       available.add(selection);

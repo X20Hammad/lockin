@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers/clock_provider.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../reminders/application/reminder_providers.dart';
 import '../application/focus_controller.dart';
@@ -14,6 +15,7 @@ import '../domain/focus_session.dart';
 import '../domain/focus_timer.dart';
 import 'widgets/focus_controls.dart';
 import 'widgets/focus_duration_selector.dart';
+import 'widgets/focus_blocking_summary.dart';
 import 'widgets/focus_session_summary.dart';
 import 'widgets/focus_task_selector.dart';
 import 'widgets/focus_timer_display.dart';
@@ -75,20 +77,25 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     );
     if (!mounted) return;
     if (accepted == true) {
+      final notifications = ref.read(localNotificationServiceProvider);
       try {
-        final allowed = await ref
-            .read(localNotificationServiceProvider)
-            .requestPermission();
-        if (!allowed && mounted)
+        final allowed = await notifications.requestPermission();
+        if (!allowed && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
+            SnackBar(
+              content: const Text(
                 'Notifications are off. The timer will still run while Lockin is open.',
+              ),
+              action: SnackBarAction(
+                label: 'Open settings',
+                onPressed: notifications.openNotificationSettings,
               ),
             ),
           );
-      } catch (_) {
-        if (mounted)
+        }
+      } catch (error) {
+        NotificationLog.error('Focus alert permission request failed: $error');
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -96,6 +103,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
               ),
             ),
           );
+        }
       }
     }
     setState(() {
@@ -105,11 +113,12 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     await ref
         .read(focusControllerProvider.notifier)
         .start(focusDurationSeconds(minutes), taskId: _taskId);
-    if (mounted)
+    if (mounted) {
       setState(() {
         _busy = false;
         _error = ref.read(focusControllerProvider).error;
       });
+    }
   }
 
   Future<void> _cancel(FocusController controller) async {
@@ -199,6 +208,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
               const SizedBox(height: AppConstants.spacing16),
               FocusSessionSummary(session: session!),
             ],
+            const SizedBox(height: AppConstants.spacing8),
+            FocusBlockingSummary(session: session),
             if (!active) ...[
               if (session == null ||
                   session.status == FocusSessionStatus.cancelled)
@@ -256,6 +267,15 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
                   _error ?? state.error!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (state.blockingWarning != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppConstants.spacing8),
+                child: Text(
+                  state.blockingWarning!,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),

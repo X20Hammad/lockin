@@ -11,7 +11,7 @@ import '../domain/reminder_repository.dart';
 
 /// Local platform notification service.
 final localNotificationServiceProvider = Provider<LocalNotificationService>(
-  (ref) => LocalNotificationService(),
+  (ref) => LocalNotificationService(clock: ref.watch(clockProvider)),
 );
 
 /// Reminder data and notification scheduler.

@@ -9,6 +9,7 @@ import '../../../core/domain/calendar_date.dart';
 import '../../../core/domain/clock.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
+import '../../../core/utils/notification_log.dart';
 import 'local_notification_service.dart';
 import '../domain/reminder.dart';
 import '../domain/reminder_repository.dart';
@@ -49,8 +50,9 @@ final class DriftReminderRepository implements ReminderRepository {
       );
     }
     final instant = scheduledAt.toUtc();
-    if (!instant.isAfter(clock.now().toUtc()))
+    if (!instant.isAfter(clock.now().toUtc())) {
       throw const ValidationException('Choose a reminder time in the future.');
+    }
     await _assertCommitment(taskId, CommitmentType.task);
     final reminder = await _save(
       commitmentId: taskId,
@@ -72,8 +74,9 @@ final class DriftReminderRepository implements ReminderRepository {
         'Scheduled reminders are not supported on this platform.',
       );
     }
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59)
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
       throw const ValidationException('Choose a valid reminder time.');
+    }
     await _assertCommitment(habitId, CommitmentType.habit);
     final reminder = await _save(
       commitmentId: habitId,
@@ -133,8 +136,9 @@ final class DriftReminderRepository implements ReminderRepository {
                   item.status.equals(CommitmentStatus.active.name),
             ))
             .getSingleOrNull();
-    if (row == null)
+    if (row == null) {
       throw const NotFoundException('This reminder is no longer available.');
+    }
   }
 
   @override
@@ -169,7 +173,10 @@ final class DriftReminderRepository implements ReminderRepository {
     if (reminder == null) return;
     final prefix = 'reminder:${reminder.id}:';
     await notifications.cancelPayload(prefix);
-    if (!reminder.enabled) return;
+    if (!reminder.enabled) {
+      NotificationLog.info('Reminder ${reminder.id} is disabled; schedules cleared.');
+      return;
+    }
     final commitment =
         await (database.select(database.commitments)..where(
               (row) =>
@@ -177,12 +184,27 @@ final class DriftReminderRepository implements ReminderRepository {
                   row.status.equals(CommitmentStatus.active.name),
             ))
             .getSingleOrNull();
-    if (commitment == null) return;
+    if (commitment == null) {
+      NotificationLog.warn(
+        'Reminder ${reminder.id}: commitment $id is missing or inactive; '
+        'nothing scheduled.',
+      );
+      return;
+    }
     if (reminder.type == ReminderType.oneTime) {
-      if (commitment.type != CommitmentType.task.name ||
-          reminder.scheduledAt == null ||
-          reminder.scheduledAt!.isBefore(clock.now().toUtc()))
+      if (commitment.type != CommitmentType.task ||
+          reminder.scheduledAt == null) {
+        NotificationLog.warn(
+          'Reminder ${reminder.id} has no valid task schedule; nothing scheduled.',
+        );
         return;
+      }
+      if (reminder.scheduledAt!.isBefore(clock.now().toUtc())) {
+        NotificationLog.info(
+          'Reminder ${reminder.id}: target time already passed; nothing scheduled.',
+        );
+        return;
+      }
       final completed =
           await (database.select(database.completions)..where(
                 (row) =>
@@ -190,7 +212,12 @@ final class DriftReminderRepository implements ReminderRepository {
                     row.status.equals(CompletionStatus.done.name),
               ))
               .getSingleOrNull();
-      if (completed != null) return;
+      if (completed != null) {
+        NotificationLog.info(
+          'Reminder ${reminder.id}: commitment already completed; nothing scheduled.',
+        );
+        return;
+      }
       await notifications.schedule(
         id: _stableId('${reminder.id}:task'),
         at: reminder.scheduledAt!,
@@ -200,14 +227,16 @@ final class DriftReminderRepository implements ReminderRepository {
       );
       return;
     }
-    if (commitment.type == CommitmentType.habit.name)
+    if (commitment.type == CommitmentType.habit) {
       await _scheduleHabit(reminder, commitment);
+    }
   }
 
   Future<void> _scheduleHabit(Reminder reminder, CommitmentRow habit) async {
     final now = tz.TZDateTime.now(tz.local);
     final today = CalendarDate(now.year, now.month, now.day);
     final monday = today.addDays(1 - today.weekday);
+    var scheduled = 0;
     final completionRows =
         await (database.select(database.completions)..where(
               (row) =>
@@ -232,24 +261,27 @@ final class DriftReminderRepository implements ReminderRepository {
       final date = today.addDays(offset);
       if (date.format().compareTo(habit.startDate) < 0 ||
           (habit.endDate != null &&
-              date.format().compareTo(habit.endDate!) > 0))
+              date.format().compareTo(habit.endDate!) > 0)) {
         continue;
+      }
+      // The generated row exposes recurrenceType as a RecurrenceType enum, so
+      // the schedule must match on enum constants, not stored text values.
       final due = switch (habit.recurrenceType) {
-        'daily' => true,
-        'weekdays' =>
+        RecurrenceType.daily => true,
+        RecurrenceType.weekdays =>
           ((habit.recurrenceDaysMask ?? 0) & (1 << (date.weekday - 1))) != 0,
-        'everyNDays' =>
+        RecurrenceType.everyNDays =>
           (CalendarDate.parse(habit.startDate).daysBetween(date) %
                   (habit.recurrenceIntervalDays ?? 1)) ==
               0,
-        'timesPerWeek' =>
+        RecurrenceType.timesPerWeek =>
           (habit.recurrenceTimesPerWeek ?? 0) -
                   (completedByWeek[date.addDays(1 - date.weekday).format()] ??
                       0) -
                   (scheduledByWeek[date.addDays(1 - date.weekday).format()] ??
                       0) >
               0,
-        _ => false,
+        RecurrenceType.none => false,
       };
       if (!due) continue;
       final local = tz.TZDateTime(
@@ -277,11 +309,16 @@ final class DriftReminderRepository implements ReminderRepository {
         body: 'Time for your ${habit.title} habit.',
         payload: 'reminder:${reminder.id}:${date.format()}',
       );
-      if (habit.recurrenceType == 'timesPerWeek') {
+      scheduled++;
+      if (habit.recurrenceType == RecurrenceType.timesPerWeek) {
         final key = date.addDays(1 - date.weekday).format();
         scheduledByWeek.update(key, (value) => value + 1, ifAbsent: () => 1);
       }
     }
+    NotificationLog.info(
+      'Scheduled $scheduled habit reminder(s) for "${habit.title}" over the '
+      'next $_windowDays days.',
+    );
   }
 
   @override
@@ -289,17 +326,47 @@ final class DriftReminderRepository implements ReminderRepository {
     if (!notifications.supportsScheduledNotifications) return;
     await notifications.initialize();
     await notifications.refreshTimezone();
-    await notifications.cancelPayload('reminder:');
     final rows = await (database.select(
       database.reminders,
     )..where((row) => row.enabled.equals(true))).get();
+    var restored = 0;
+    var failed = 0;
+    final keep = <String>{};
     for (final row in rows) {
+      keep.add('reminder:${row.id}:');
       try {
         await refreshForCommitment(row.commitmentId);
-      } catch (_) {
-        /* Keep app startup available if one OS schedule fails. */
+        restored++;
+      } catch (error) {
+        failed++;
+        NotificationLog.error(
+          'Restore failed for reminder ${row.id} (commitment '
+          '${row.commitmentId}): $error',
+        );
       }
     }
+    // Sweep schedules left behind by reminders deleted or disabled while the
+    // app was closed. Refreshing first keeps one failure from cancelling the
+    // schedules that were restored before it.
+    await notifications.cancelPayloadExcept('reminder:', keep);
+    NotificationLog.info(
+      'Restored $restored/${rows.length} reminder schedule(s) '
+      '($failed failed).',
+    );
+    if (!await notifications.areNotificationsEnabled()) {
+      NotificationLog.warn(
+        'Notifications are disabled while ${rows.length} reminder(s) are '
+        'enabled; open system settings to allow them.',
+      );
+    }
+  }
+
+  @override
+  Future<bool> hasEnabledReminders() async {
+    final query = database.select(database.reminders)
+      ..where((item) => item.enabled.equals(true))
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
   }
 
   static int _stableId(String value) {

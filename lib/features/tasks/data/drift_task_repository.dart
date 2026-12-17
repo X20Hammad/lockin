@@ -14,6 +14,7 @@ import '../../../core/domain/commitment.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/domain/recurrence.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../../core/data/repositories/drift_completion_repository.dart';
 import '../../reminders/domain/reminder_repository.dart';
 import '../domain/task_item.dart';
@@ -257,8 +258,9 @@ final class DriftTaskRepository implements TaskRepository {
       } else {
         await reminders?.refreshForCommitment(value.id);
       }
-    } catch (_) {
-      /* A task update must remain saved if OS scheduling fails. */
+    } catch (error) {
+      // A task update must remain saved if OS scheduling fails.
+      NotificationLog.error('Reminder update for task ${value.id} failed: $error');
     }
     return value;
   }
@@ -286,8 +288,9 @@ final class DriftTaskRepository implements TaskRepository {
       // Keep the saved reminder enabled; refresh suppresses completed tasks and
       // will schedule it again if the task is reopened.
       await reminders?.refreshForCommitment(taskId);
-    } catch (_) {
-      /* Keep completion available when OS scheduling is unavailable. */
+    } catch (error) {
+      // Keep completion available when OS scheduling is unavailable.
+      NotificationLog.error('Reminder refresh after completion failed: $error');
     }
   }
 
@@ -313,8 +316,9 @@ final class DriftTaskRepository implements TaskRepository {
     });
     try {
       await reminders?.disable(taskId);
-    } catch (_) {
-      /* Archived tasks are excluded when reminder schedules are restored. */
+    } catch (error) {
+      // Archived tasks are excluded when reminder schedules are restored.
+      NotificationLog.error('Disabling reminder for archived task failed: $error');
     }
   }
 
@@ -322,8 +326,9 @@ final class DriftTaskRepository implements TaskRepository {
   Future<void> delete(String taskId) async {
     try {
       await reminders?.remove(taskId);
-    } catch (_) {
-      /* The database cascade still removes reminder settings. */
+    } catch (error) {
+      // The database cascade still removes reminder settings.
+      NotificationLog.error('Removing reminder for deleted task failed: $error');
     }
     final count =
         await (database.delete(database.commitments)..where(

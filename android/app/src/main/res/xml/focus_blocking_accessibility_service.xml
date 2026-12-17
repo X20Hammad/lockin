@@ -1,0 +1,10 @@
+<!-- Minimal AccessibilityService configuration for foreground app blocking. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canPerformGestures="false"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/focus_blocking_service_description"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="150" />
