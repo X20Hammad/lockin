@@ -198,7 +198,7 @@ Firebase dependency or Firebase configuration is added.
 
 ### Module 10 --- Main app stabilization
 
-**Status:** Not started
+**Status:** Implemented; stabilization tests and Android debug build passed
 
 -   Review all user flows and CRUD operations.
 -   Verify local persistence and migrations.
@@ -216,7 +216,7 @@ must not be a hidden admin screen inside the user app.
 
 ### Module 11 --- Admin app foundation
 
-**Status:** Not started
+**Status:** Implemented; Admin analysis, tests, and Web build passed
 
 -   Create a separate Flutter Web project in an agreed repository
     location.
@@ -228,7 +228,7 @@ must not be a hidden admin screen inside the user app.
 
 ### Module 12 --- Admin dashboard
 
-**Status:** Not started
+**Status:** Implemented; Admin dashboard tests and Web build passed
 
 -   Dashboard layout and KPI cards.
 -   User, activity and feature-usage analytics views.
@@ -238,7 +238,7 @@ must not be a hidden admin screen inside the user app.
 
 ### Module 13 --- User management
 
-**Status:** Not started
+**Status:** Implemented; tests and Web build passed
 
 -   User list, search, filters and detail view.
 -   Account status and moderation workflow UI.
@@ -249,7 +249,7 @@ must not be a hidden admin screen inside the user app.
 
 ### Module 14 --- Content and challenge management
 
-**Status:** Not started
+**Status:** Implemented; Admin tests and Web build passed
 
 -   Create, edit, publish/unpublish challenges.
 -   Configure challenge duration and details.

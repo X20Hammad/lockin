@@ -83,16 +83,16 @@ final class GamificationService {
     for (final completion in completions) {
       final commitment = activeIds[completion.commitmentId];
       if (commitment == null) continue;
-      if (commitment.type == CommitmentType.task.name &&
-          completion.status == CompletionStatus.done.name) {
+      if (commitment.type == CommitmentType.task &&
+          completion.status == CompletionStatus.done) {
         await _awardIfMissing(
           sourceType: 'task',
           sourceId: completion.commitmentId,
           xp: GamificationRules.taskCompletionXp,
         );
       }
-      if (commitment.type == CommitmentType.habit.name &&
-          completion.status == CompletionStatus.done.name &&
+      if (commitment.type == CommitmentType.habit &&
+          completion.status == CompletionStatus.done &&
           completion.count >= commitment.targetCount) {
         await _awardIfMissing(
           sourceType: 'habit',
@@ -126,7 +126,7 @@ final class GamificationService {
         final exists = completions.any(
           (completion) =>
               completion.commitmentId == event.sourceId &&
-              completion.status == CompletionStatus.done.name,
+              completion.status == CompletionStatus.done,
         );
         if (!exists) {
           await (database.delete(
@@ -170,25 +170,25 @@ final class GamificationService {
     final commitments = await database.select(database.commitments).get();
     final sessions = await database.select(database.focusSessions).get();
     final taskIds = commitments
-        .where((row) => row.type == CommitmentType.task.name)
+        .where((row) => row.type == CommitmentType.task)
         .map((row) => row.id)
         .toSet();
     final habitIds = commitments
-        .where((row) => row.type == CommitmentType.habit.name)
+        .where((row) => row.type == CommitmentType.habit)
         .map((row) => row.id)
         .toSet();
     final taskCompletions = completions
         .where(
           (row) =>
               taskIds.contains(row.commitmentId) &&
-              row.status == CompletionStatus.done.name,
+              row.status == CompletionStatus.done,
         )
         .length;
     final habitCompletions = completions
         .where(
           (row) =>
               habitIds.contains(row.commitmentId) &&
-              row.status == CompletionStatus.done.name,
+              row.status == CompletionStatus.done,
         )
         .length;
     final completedSessions = sessions
@@ -199,7 +199,7 @@ final class GamificationService {
       (sum, row) => sum + row.elapsedSeconds ~/ 60,
     );
     final activityDays = completions
-        .where((row) => row.status == CompletionStatus.done.name)
+        .where((row) => row.status == CompletionStatus.done)
         .map((row) => row.date)
         .toSet();
 
@@ -235,7 +235,7 @@ final class GamificationService {
     final commitments = await database.select(database.commitments).get();
     final completions = await database.select(database.completions).get();
     final habitIds = commitments
-        .where((row) => row.type == CommitmentType.habit.name)
+        .where((row) => row.type == CommitmentType.habit)
         .map((row) => row.id)
         .toSet();
     for (final habitId in habitIds) {
@@ -243,7 +243,7 @@ final class GamificationService {
           .where(
             (row) =>
                 row.commitmentId == habitId &&
-                row.status == CompletionStatus.done.name &&
+                row.status == CompletionStatus.done &&
                 row.count >=
                     (commitments
                             .where((row) => row.id == habitId)
@@ -270,11 +270,11 @@ final class GamificationService {
     final completions = await database.select(database.completions).get();
     final commitments = await database.select(database.commitments).get();
     final taskIds = commitments
-        .where((row) => row.type == CommitmentType.task.name)
+        .where((row) => row.type == CommitmentType.task)
         .map((row) => row.id)
         .toSet();
     final habitIds = commitments
-        .where((row) => row.type == CommitmentType.habit.name)
+        .where((row) => row.type == CommitmentType.habit)
         .map((row) => row.id)
         .toSet();
 
@@ -385,7 +385,7 @@ final class GamificationService {
     final completions = await database.select(database.completions).get();
     final commitments = await database.select(database.commitments).get();
     final taskIds = commitments
-        .where((row) => row.type == CommitmentType.task.name)
+        .where((row) => row.type == CommitmentType.task)
         .map((row) => row.id)
         .toSet();
     final dailyTasks = completions

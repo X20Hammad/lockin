@@ -48,6 +48,18 @@ class MoneyCurrencyNotifier extends Notifier<String> {
 }
 
 abstract interface class MoneyCalculations {
+  static int? parseMinorAmount(String input) {
+    final value = input.trim();
+    if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value)) return null;
+    final parts = value.split('.');
+    final whole = int.tryParse(parts.first);
+    if (whole == null) return null;
+    final fraction = parts.length == 1
+        ? 0
+        : int.parse(parts[1].padRight(2, '0'));
+    return whole * 100 + fraction;
+  }
+
   static int income(List<MoneyTransaction> transactions) => transactions
       .where((item) => item.type == MoneyTransactionType.income)
       .fold(0, (sum, item) => sum + item.amountMinor);
@@ -110,6 +122,7 @@ final class MoneyManagerRepository {
       description: row.description,
       createdAt: row.createdAt.toUtc(),
       updatedAt: row.updatedAt.toUtc(),
+      currencyCode: row.currencyCode,
     );
   }
 
@@ -119,6 +132,7 @@ final class MoneyManagerRepository {
     required String category,
     required DateTime date,
     String? description,
+    required String currencyCode,
   }) async {
     if (amountMinor <= 0) {
       throw ArgumentError('Transaction amount must be greater than zero.');
@@ -139,6 +153,7 @@ final class MoneyManagerRepository {
             ),
             createdAt: now,
             updatedAt: now,
+            currencyCode: Value(currencyCode),
           ),
         );
   }
@@ -150,6 +165,7 @@ final class MoneyManagerRepository {
     required String category,
     required DateTime date,
     String? description,
+    required String currencyCode,
   }) async {
     if (amountMinor <= 0) {
       throw ArgumentError('Transaction amount must be greater than zero.');
@@ -168,6 +184,7 @@ final class MoneyManagerRepository {
           description?.trim().isEmpty == true ? null : description?.trim(),
         ),
         updatedAt: Value(clock.now().toUtc()),
+        currencyCode: Value(currencyCode),
       ),
     );
   }
@@ -181,6 +198,7 @@ final class MoneyManagerRepository {
   Future<void> setBudget({
     required String monthKey,
     required int limitMinor,
+    required String currencyCode,
   }) async {
     if (limitMinor <= 0) {
       throw ArgumentError('Monthly budget must be greater than zero.');
@@ -191,15 +209,22 @@ final class MoneyManagerRepository {
           MoneyBudgetsCompanion(
             monthKey: Value(monthKey),
             limitMinor: Value(limitMinor),
+            currencyCode: Value(currencyCode),
             updatedAt: Value(clock.now().toUtc()),
           ),
         );
   }
 
-  Future<int?> getBudget(String monthKey) async {
-    final row = await (database.select(
-      database.moneyBudgets,
-    )..where((table) => table.monthKey.equals(monthKey))).getSingleOrNull();
+  Future<int?> getBudget(String monthKey, {String? currencyCode}) async {
+    final row =
+        await (database.select(database.moneyBudgets)..where(
+              (table) =>
+                  table.monthKey.equals(monthKey) &
+                  (currencyCode == null
+                      ? const Constant(true)
+                      : table.currencyCode.equals(currencyCode)),
+            ))
+            .getSingleOrNull();
     return row?.limitMinor;
   }
 
@@ -209,8 +234,11 @@ final class MoneyManagerRepository {
     return query.watch().map(
       (rows) => rows
           .map(
-            (row) =>
-                MoneyBudget(monthKey: row.monthKey, limitMinor: row.limitMinor),
+            (row) => MoneyBudget(
+              monthKey: row.monthKey,
+              limitMinor: row.limitMinor,
+              currencyCode: row.currencyCode,
+            ),
           )
           .toList(growable: false),
     );
@@ -232,6 +260,7 @@ final class MoneyManagerRepository {
               description: row.description,
               createdAt: row.createdAt.toUtc(),
               updatedAt: row.updatedAt.toUtc(),
+              currencyCode: row.currencyCode,
             ),
           )
           .toList(growable: false),
@@ -270,6 +299,7 @@ final class MoneyManagerRepository {
     required int targetMinor,
     DateTime? targetDate,
     String? description,
+    required String currencyCode,
   }) async {
     if (title.trim().isEmpty) {
       throw ArgumentError('Enter a savings goal name.');
@@ -295,6 +325,7 @@ final class MoneyManagerRepository {
             ),
             createdAt: now,
             updatedAt: now,
+            currencyCode: Value(currencyCode),
           ),
         );
   }

@@ -28,7 +28,6 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
   );
   bool _loading = false;
   bool _loadingMore = false;
-  bool _isLibrary = false;
   String? _error;
   int _currentPage = 1;
   late final TabController _tabs;

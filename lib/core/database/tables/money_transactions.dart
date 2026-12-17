@@ -13,6 +13,7 @@ class MoneyTransactions extends Table {
   TextColumn get category => text()();
   TextColumn get date => text()();
   TextColumn get description => text().nullable()();
+  TextColumn get currencyCode => text().withDefault(const Constant('PKR'))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 

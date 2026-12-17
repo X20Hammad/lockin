@@ -14,6 +14,7 @@ final class MoneyTransaction {
     required this.date,
     required this.createdAt,
     required this.updatedAt,
+    required this.currencyCode,
     this.description,
   });
 
@@ -25,14 +26,20 @@ final class MoneyTransaction {
   final String? description;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String currencyCode;
 }
 
 @immutable
 final class MoneyBudget {
-  const MoneyBudget({required this.monthKey, required this.limitMinor});
+  const MoneyBudget({
+    required this.monthKey,
+    required this.limitMinor,
+    required this.currencyCode,
+  });
 
   final String monthKey;
   final int limitMinor;
+  final String currencyCode;
 }
 
 @immutable
@@ -43,6 +50,7 @@ final class SavingsGoal {
     required this.targetMinor,
     required this.createdAt,
     required this.updatedAt,
+    required this.currencyCode,
     this.targetDate,
     this.description,
   });
@@ -54,6 +62,7 @@ final class SavingsGoal {
   final String? description;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String currencyCode;
 }
 
 @immutable

@@ -64,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forExecutor(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -117,6 +117,20 @@ class AppDatabase extends _$AppDatabase {
         );
         await customStatement(
           'CREATE INDEX savings_contributions_goal ON savings_contributions (goal_id)',
+        );
+      }
+      if (from < 12) {
+        await m.addColumn(moneyTransactions, moneyTransactions.currencyCode);
+        await m.addColumn(moneyBudgets, moneyBudgets.currencyCode);
+        await m.addColumn(savingsGoals, savingsGoals.currencyCode);
+        await customStatement(
+          "UPDATE money_transactions SET currency_code = 'PKR' WHERE currency_code IS NULL",
+        );
+        await customStatement(
+          "UPDATE money_budgets SET currency_code = 'PKR' WHERE currency_code IS NULL",
+        );
+        await customStatement(
+          "UPDATE savings_goals SET currency_code = 'PKR' WHERE currency_code IS NULL",
         );
       }
     },

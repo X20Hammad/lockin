@@ -51,7 +51,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
   int _breakTotalSeconds = 0;
   int _breakRemainingSeconds = 0;
   bool _breakActive = false;
-  bool _enhancedLoaded = false;
   @override
   void initState() {
     super.initState();
@@ -83,7 +82,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
       _longBreakMinutes = preferences.longBreakMinutes;
       _longBreakAfter = preferences.longBreakAfter;
       _mode = preferences.mode;
-      _enhancedLoaded = true;
       _minutes =
           ref.read(personalizationProvider).value?.preferredFocusMinutes ??
           _minutes;

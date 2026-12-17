@@ -261,9 +261,16 @@ class _GroupCard extends ConsumerWidget {
       ),
     );
     if (result == true) {
-      await ref
-          .read(accountabilityRepositoryProvider)
-          .addMember(group.id, name.text);
+      try {
+        await ref
+            .read(accountabilityRepositoryProvider)
+            .addMember(group.id, name.text);
+      } on ArgumentError catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.message.toString())));
+        }
+      }
     }
   }
 

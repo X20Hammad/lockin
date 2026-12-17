@@ -58,7 +58,7 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
         ),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Base currency',
+            tooltip: 'Display currency',
             icon: const Icon(Icons.currency_exchange),
             onSelected: (value) =>
                 ref.read(moneyCurrencyProvider.notifier).select(value),
@@ -96,13 +96,19 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
   ) {
     final now = DateTime.now();
     final month = MoneyCalculations.monthKey(now);
-    final monthItems = items
+    final mixedCurrencyCount = items
+        .where((item) => item.currencyCode != currency)
+        .length;
+    final selectedCurrencyItems = items
+        .where((item) => item.currencyCode == currency)
+        .toList();
+    final monthItems = selectedCurrencyItems
         .where((item) => MoneyCalculations.monthKey(item.date) == month)
         .toList();
-    final income = MoneyCalculations.income(items);
-    final expenses = MoneyCalculations.expenses(items);
+    final income = MoneyCalculations.income(selectedCurrencyItems);
+    final expenses = MoneyCalculations.expenses(selectedCurrencyItems);
     final monthExpenses = MoneyCalculations.expenses(monthItems);
-    final filtered = items.where((item) {
+    final filtered = selectedCurrencyItems.where((item) {
       final matchesType =
           _filter == 'All' ||
           (_filter == 'Income' && item.type == MoneyTransactionType.income) ||
@@ -128,6 +134,15 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
         100,
       ),
       children: [
+        if (mixedCurrencyCount > 0)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppConstants.spacing16),
+              child: Text(
+                '$mixedCurrencyCount transaction(s) use another currency and are excluded from $currency totals without conversion.',
+              ),
+            ),
+          ),
         LockinPanel(
           accent: true,
           child: Column(
@@ -205,7 +220,10 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: AppConstants.spacing8),
-                        for (final budget in items.take(12))
+                        for (final budget
+                            in items
+                                .where((item) => item.currencyCode == currency)
+                                .take(12))
                           ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(budget.monthKey),
@@ -221,9 +239,14 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
         goals.when(
           loading: () => const SizedBox.shrink(),
           error: (_, _) => const SizedBox.shrink(),
-          data: (savedGoals) => savedGoals.isEmpty
-              ? const SizedBox.shrink()
-              : _SavingsOverview(goals: savedGoals, currency: currency),
+          data: (savedGoals) {
+            final matching = savedGoals
+                .where((goal) => goal.currencyCode == currency)
+                .toList(growable: false);
+            return matching.isEmpty
+                ? const SizedBox.shrink()
+                : _SavingsOverview(goals: matching, currency: currency);
+          },
         ),
         const LockinSectionHeading(
           title: 'Transactions',
@@ -305,7 +328,7 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
                     transaction.type == MoneyTransactionType.income
                         ? transaction.amountMinor
                         : -transaction.amountMinor,
-                    currency,
+                    transaction.currencyCode,
                   ),
                 ),
                 onTap: () => _showTransactionEditor(context, transaction),
@@ -448,8 +471,8 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       ),
     );
     if (result != true) return;
-    final parsed = double.tryParse(amount.text.trim());
-    if (parsed == null || parsed <= 0) {
+    final minor = MoneyCalculations.parseMinorAmount(amount.text);
+    if (minor == null || minor <= 0) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Enter a valid positive amount.')),
@@ -457,7 +480,6 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       }
       return;
     }
-    final minor = (parsed * 100).round();
     try {
       if (transaction == null) {
         await ref
@@ -468,6 +490,7 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
               category: category,
               date: date,
               description: description.text,
+              currencyCode: ref.read(moneyCurrencyProvider),
             );
       } else {
         await ref
@@ -479,6 +502,7 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
               category: category,
               date: date,
               description: description.text,
+              currencyCode: transaction.currencyCode,
             );
       }
     } on ArgumentError catch (error) {
@@ -490,9 +514,10 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
   }
 
   Future<void> _showBudget(BuildContext context, String monthKey) async {
+    final currency = ref.read(moneyCurrencyProvider);
     final existing = await ref
         .read(moneyManagerRepositoryProvider)
-        .getBudget(monthKey);
+        .getBudget(monthKey, currencyCode: currency);
     final amount = TextEditingController(
       text: existing == null ? '' : '${(existing / 100).toStringAsFixed(2)}',
     );
@@ -518,11 +543,15 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       ),
     );
     if (result != true) return;
-    final parsed = double.tryParse(amount.text.trim());
-    if (parsed == null || parsed <= 0) return;
+    final minor = MoneyCalculations.parseMinorAmount(amount.text);
+    if (minor == null || minor <= 0) return;
     await ref
         .read(moneyManagerRepositoryProvider)
-        .setBudget(monthKey: monthKey, limitMinor: (parsed * 100).round());
+        .setBudget(
+          monthKey: monthKey,
+          limitMinor: minor,
+          currencyCode: currency,
+        );
   }
 
   Future<void> _showSavingsGoal(BuildContext context) async {
@@ -598,15 +627,16 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       ),
     );
     if (result != true) return;
-    final parsed = double.tryParse(target.text.trim());
-    if (parsed == null || parsed <= 0) return;
+    final minor = MoneyCalculations.parseMinorAmount(target.text);
+    if (minor == null || minor <= 0) return;
     await ref
         .read(moneyManagerRepositoryProvider)
         .createSavingsGoal(
           title: title.text,
-          targetMinor: (parsed * 100).round(),
+          targetMinor: minor,
           targetDate: targetDate,
           description: description.text,
+          currencyCode: ref.read(moneyCurrencyProvider),
         );
   }
 }
@@ -625,7 +655,9 @@ class _BudgetOverview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return FutureBuilder<int?>(
-      future: ref.read(moneyManagerRepositoryProvider).getBudget(monthKey),
+      future: ref
+          .read(moneyManagerRepositoryProvider)
+          .getBudget(monthKey, currencyCode: currency),
       builder: (context, snapshot) {
         final limit = snapshot.data;
         if (limit == null) {
@@ -914,14 +946,14 @@ class _SavingsOverview extends ConsumerWidget {
       ),
     );
     if (result != true) return;
-    final parsed = double.tryParse(target.text.trim());
-    if (parsed == null || parsed <= 0) return;
+    final minor = MoneyCalculations.parseMinorAmount(target.text);
+    if (minor == null || minor <= 0) return;
     await ref
         .read(moneyManagerRepositoryProvider)
         .updateSavingsGoal(
           goal,
           title: title.text,
-          targetMinor: (parsed * 100).round(),
+          targetMinor: minor,
           targetDate: targetDate,
           description: description.text,
         );
@@ -984,13 +1016,13 @@ class _SavingsOverview extends ConsumerWidget {
       ),
     );
     if (result != true) return;
-    final parsed = double.tryParse(amount.text.trim());
-    if (parsed == null || parsed <= 0) return;
+    final minor = MoneyCalculations.parseMinorAmount(amount.text);
+    if (minor == null || minor <= 0) return;
     await ref
         .read(moneyManagerRepositoryProvider)
         .addContribution(
           goalId: goal.id,
-          amountMinor: (parsed * 100).round(),
+          amountMinor: minor,
           date: date,
           note: note.text,
         );

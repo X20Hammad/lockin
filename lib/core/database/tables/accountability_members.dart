@@ -21,9 +21,4 @@ class AccountabilityMembers extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
-
-  @override
-  List<String> get customConstraints => [
-    'UNIQUE(group_id, lower(display_name))',
-  ];
 }

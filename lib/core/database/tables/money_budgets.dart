@@ -9,6 +9,7 @@ class MoneyBudgets extends Table {
 
   TextColumn get monthKey => text()();
   IntColumn get limitMinor => integer()();
+  TextColumn get currencyCode => text().withDefault(const Constant('PKR'))();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override

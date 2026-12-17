@@ -7983,6 +7983,18 @@ class $MoneyTransactionsTable extends MoneyTransactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('PKR'),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -8013,6 +8025,7 @@ class $MoneyTransactionsTable extends MoneyTransactions
     category,
     date,
     description,
+    currencyCode,
     createdAt,
     updatedAt,
   ];
@@ -8077,6 +8090,15 @@ class $MoneyTransactionsTable extends MoneyTransactions
         ),
       );
     }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -8126,6 +8148,10 @@ class $MoneyTransactionsTable extends MoneyTransactions
         DriftSqlType.string,
         data['${effectivePrefix}description'],
       ),
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -8151,6 +8177,7 @@ class MoneyTransactionRow extends DataClass
   final String category;
   final String date;
   final String? description;
+  final String currencyCode;
   final DateTime createdAt;
   final DateTime updatedAt;
   const MoneyTransactionRow({
@@ -8160,6 +8187,7 @@ class MoneyTransactionRow extends DataClass
     required this.category,
     required this.date,
     this.description,
+    required this.currencyCode,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -8174,6 +8202,7 @@ class MoneyTransactionRow extends DataClass
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
     }
+    map['currency_code'] = Variable<String>(currencyCode);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -8189,6 +8218,7 @@ class MoneyTransactionRow extends DataClass
       description: description == null && nullToAbsent
           ? const Value.absent()
           : Value(description),
+      currencyCode: Value(currencyCode),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -8206,6 +8236,7 @@ class MoneyTransactionRow extends DataClass
       category: serializer.fromJson<String>(json['category']),
       date: serializer.fromJson<String>(json['date']),
       description: serializer.fromJson<String?>(json['description']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -8220,6 +8251,7 @@ class MoneyTransactionRow extends DataClass
       'category': serializer.toJson<String>(category),
       'date': serializer.toJson<String>(date),
       'description': serializer.toJson<String?>(description),
+      'currencyCode': serializer.toJson<String>(currencyCode),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -8232,6 +8264,7 @@ class MoneyTransactionRow extends DataClass
     String? category,
     String? date,
     Value<String?> description = const Value.absent(),
+    String? currencyCode,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => MoneyTransactionRow(
@@ -8241,6 +8274,7 @@ class MoneyTransactionRow extends DataClass
     category: category ?? this.category,
     date: date ?? this.date,
     description: description.present ? description.value : this.description,
+    currencyCode: currencyCode ?? this.currencyCode,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -8256,6 +8290,9 @@ class MoneyTransactionRow extends DataClass
       description: data.description.present
           ? data.description.value
           : this.description,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -8270,6 +8307,7 @@ class MoneyTransactionRow extends DataClass
           ..write('category: $category, ')
           ..write('date: $date, ')
           ..write('description: $description, ')
+          ..write('currencyCode: $currencyCode, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -8284,6 +8322,7 @@ class MoneyTransactionRow extends DataClass
     category,
     date,
     description,
+    currencyCode,
     createdAt,
     updatedAt,
   );
@@ -8297,6 +8336,7 @@ class MoneyTransactionRow extends DataClass
           other.category == this.category &&
           other.date == this.date &&
           other.description == this.description &&
+          other.currencyCode == this.currencyCode &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -8308,6 +8348,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
   final Value<String> category;
   final Value<String> date;
   final Value<String?> description;
+  final Value<String> currencyCode;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -8318,6 +8359,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
     this.category = const Value.absent(),
     this.date = const Value.absent(),
     this.description = const Value.absent(),
+    this.currencyCode = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -8329,6 +8371,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
     required String category,
     required String date,
     this.description = const Value.absent(),
+    this.currencyCode = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -8346,6 +8389,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
     Expression<String>? category,
     Expression<String>? date,
     Expression<String>? description,
+    Expression<String>? currencyCode,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -8357,6 +8401,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
       if (category != null) 'category': category,
       if (date != null) 'date': date,
       if (description != null) 'description': description,
+      if (currencyCode != null) 'currency_code': currencyCode,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -8370,6 +8415,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
     Value<String>? category,
     Value<String>? date,
     Value<String?>? description,
+    Value<String>? currencyCode,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -8381,6 +8427,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
       category: category ?? this.category,
       date: date ?? this.date,
       description: description ?? this.description,
+      currencyCode: currencyCode ?? this.currencyCode,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -8408,6 +8455,9 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
     if (description.present) {
       map['description'] = Variable<String>(description.value);
     }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -8429,6 +8479,7 @@ class MoneyTransactionsCompanion extends UpdateCompanion<MoneyTransactionRow> {
           ..write('category: $category, ')
           ..write('date: $date, ')
           ..write('description: $description, ')
+          ..write('currencyCode: $currencyCode, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -8465,6 +8516,18 @@ class $MoneyBudgetsTable extends MoneyBudgets
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('PKR'),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -8477,7 +8540,12 @@ class $MoneyBudgetsTable extends MoneyBudgets
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [monthKey, limitMinor, updatedAt];
+  List<GeneratedColumn> get $columns => [
+    monthKey,
+    limitMinor,
+    currencyCode,
+    updatedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -8506,6 +8574,15 @@ class $MoneyBudgetsTable extends MoneyBudgets
     } else if (isInserting) {
       context.missing(_limitMinorMeta);
     }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -8531,6 +8608,10 @@ class $MoneyBudgetsTable extends MoneyBudgets
         DriftSqlType.int,
         data['${effectivePrefix}limit_minor'],
       )!,
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -8547,10 +8628,12 @@ class $MoneyBudgetsTable extends MoneyBudgets
 class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
   final String monthKey;
   final int limitMinor;
+  final String currencyCode;
   final DateTime updatedAt;
   const MoneyBudgetRow({
     required this.monthKey,
     required this.limitMinor,
+    required this.currencyCode,
     required this.updatedAt,
   });
   @override
@@ -8558,6 +8641,7 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
     final map = <String, Expression>{};
     map['month_key'] = Variable<String>(monthKey);
     map['limit_minor'] = Variable<int>(limitMinor);
+    map['currency_code'] = Variable<String>(currencyCode);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -8566,6 +8650,7 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
     return MoneyBudgetsCompanion(
       monthKey: Value(monthKey),
       limitMinor: Value(limitMinor),
+      currencyCode: Value(currencyCode),
       updatedAt: Value(updatedAt),
     );
   }
@@ -8578,6 +8663,7 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
     return MoneyBudgetRow(
       monthKey: serializer.fromJson<String>(json['monthKey']),
       limitMinor: serializer.fromJson<int>(json['limitMinor']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -8587,6 +8673,7 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
     return <String, dynamic>{
       'monthKey': serializer.toJson<String>(monthKey),
       'limitMinor': serializer.toJson<int>(limitMinor),
+      'currencyCode': serializer.toJson<String>(currencyCode),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -8594,10 +8681,12 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
   MoneyBudgetRow copyWith({
     String? monthKey,
     int? limitMinor,
+    String? currencyCode,
     DateTime? updatedAt,
   }) => MoneyBudgetRow(
     monthKey: monthKey ?? this.monthKey,
     limitMinor: limitMinor ?? this.limitMinor,
+    currencyCode: currencyCode ?? this.currencyCode,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   MoneyBudgetRow copyWithCompanion(MoneyBudgetsCompanion data) {
@@ -8606,6 +8695,9 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
       limitMinor: data.limitMinor.present
           ? data.limitMinor.value
           : this.limitMinor,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -8615,36 +8707,42 @@ class MoneyBudgetRow extends DataClass implements Insertable<MoneyBudgetRow> {
     return (StringBuffer('MoneyBudgetRow(')
           ..write('monthKey: $monthKey, ')
           ..write('limitMinor: $limitMinor, ')
+          ..write('currencyCode: $currencyCode, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(monthKey, limitMinor, updatedAt);
+  int get hashCode =>
+      Object.hash(monthKey, limitMinor, currencyCode, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MoneyBudgetRow &&
           other.monthKey == this.monthKey &&
           other.limitMinor == this.limitMinor &&
+          other.currencyCode == this.currencyCode &&
           other.updatedAt == this.updatedAt);
 }
 
 class MoneyBudgetsCompanion extends UpdateCompanion<MoneyBudgetRow> {
   final Value<String> monthKey;
   final Value<int> limitMinor;
+  final Value<String> currencyCode;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const MoneyBudgetsCompanion({
     this.monthKey = const Value.absent(),
     this.limitMinor = const Value.absent(),
+    this.currencyCode = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MoneyBudgetsCompanion.insert({
     required String monthKey,
     required int limitMinor,
+    this.currencyCode = const Value.absent(),
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
   }) : monthKey = Value(monthKey),
@@ -8653,12 +8751,14 @@ class MoneyBudgetsCompanion extends UpdateCompanion<MoneyBudgetRow> {
   static Insertable<MoneyBudgetRow> custom({
     Expression<String>? monthKey,
     Expression<int>? limitMinor,
+    Expression<String>? currencyCode,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (monthKey != null) 'month_key': monthKey,
       if (limitMinor != null) 'limit_minor': limitMinor,
+      if (currencyCode != null) 'currency_code': currencyCode,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -8667,12 +8767,14 @@ class MoneyBudgetsCompanion extends UpdateCompanion<MoneyBudgetRow> {
   MoneyBudgetsCompanion copyWith({
     Value<String>? monthKey,
     Value<int>? limitMinor,
+    Value<String>? currencyCode,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
     return MoneyBudgetsCompanion(
       monthKey: monthKey ?? this.monthKey,
       limitMinor: limitMinor ?? this.limitMinor,
+      currencyCode: currencyCode ?? this.currencyCode,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -8686,6 +8788,9 @@ class MoneyBudgetsCompanion extends UpdateCompanion<MoneyBudgetRow> {
     }
     if (limitMinor.present) {
       map['limit_minor'] = Variable<int>(limitMinor.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
@@ -8701,6 +8806,7 @@ class MoneyBudgetsCompanion extends UpdateCompanion<MoneyBudgetRow> {
     return (StringBuffer('MoneyBudgetsCompanion(')
           ..write('monthKey: $monthKey, ')
           ..write('limitMinor: $limitMinor, ')
+          ..write('currencyCode: $currencyCode, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -8765,6 +8871,18 @@ class $SavingsGoalsTable extends SavingsGoals
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('PKR'),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -8794,6 +8912,7 @@ class $SavingsGoalsTable extends SavingsGoals
     targetMinor,
     targetDate,
     description,
+    currencyCode,
     createdAt,
     updatedAt,
   ];
@@ -8848,6 +8967,15 @@ class $SavingsGoalsTable extends SavingsGoals
         ),
       );
     }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -8893,6 +9021,10 @@ class $SavingsGoalsTable extends SavingsGoals
         DriftSqlType.string,
         data['${effectivePrefix}description'],
       ),
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -8916,6 +9048,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
   final int targetMinor;
   final String? targetDate;
   final String? description;
+  final String currencyCode;
   final DateTime createdAt;
   final DateTime updatedAt;
   const SavingsGoalRow({
@@ -8924,6 +9057,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
     required this.targetMinor,
     this.targetDate,
     this.description,
+    required this.currencyCode,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -8939,6 +9073,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
     }
+    map['currency_code'] = Variable<String>(currencyCode);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -8955,6 +9090,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
       description: description == null && nullToAbsent
           ? const Value.absent()
           : Value(description),
+      currencyCode: Value(currencyCode),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -8971,6 +9107,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
       targetMinor: serializer.fromJson<int>(json['targetMinor']),
       targetDate: serializer.fromJson<String?>(json['targetDate']),
       description: serializer.fromJson<String?>(json['description']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -8984,6 +9121,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
       'targetMinor': serializer.toJson<int>(targetMinor),
       'targetDate': serializer.toJson<String?>(targetDate),
       'description': serializer.toJson<String?>(description),
+      'currencyCode': serializer.toJson<String>(currencyCode),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -8995,6 +9133,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
     int? targetMinor,
     Value<String?> targetDate = const Value.absent(),
     Value<String?> description = const Value.absent(),
+    String? currencyCode,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => SavingsGoalRow(
@@ -9003,6 +9142,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
     targetMinor: targetMinor ?? this.targetMinor,
     targetDate: targetDate.present ? targetDate.value : this.targetDate,
     description: description.present ? description.value : this.description,
+    currencyCode: currencyCode ?? this.currencyCode,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -9019,6 +9159,9 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
       description: data.description.present
           ? data.description.value
           : this.description,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -9032,6 +9175,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
           ..write('targetMinor: $targetMinor, ')
           ..write('targetDate: $targetDate, ')
           ..write('description: $description, ')
+          ..write('currencyCode: $currencyCode, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -9045,6 +9189,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
     targetMinor,
     targetDate,
     description,
+    currencyCode,
     createdAt,
     updatedAt,
   );
@@ -9057,6 +9202,7 @@ class SavingsGoalRow extends DataClass implements Insertable<SavingsGoalRow> {
           other.targetMinor == this.targetMinor &&
           other.targetDate == this.targetDate &&
           other.description == this.description &&
+          other.currencyCode == this.currencyCode &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -9067,6 +9213,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
   final Value<int> targetMinor;
   final Value<String?> targetDate;
   final Value<String?> description;
+  final Value<String> currencyCode;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -9076,6 +9223,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
     this.targetMinor = const Value.absent(),
     this.targetDate = const Value.absent(),
     this.description = const Value.absent(),
+    this.currencyCode = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -9086,6 +9234,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
     required int targetMinor,
     this.targetDate = const Value.absent(),
     this.description = const Value.absent(),
+    this.currencyCode = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -9100,6 +9249,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
     Expression<int>? targetMinor,
     Expression<String>? targetDate,
     Expression<String>? description,
+    Expression<String>? currencyCode,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -9110,6 +9260,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
       if (targetMinor != null) 'target_minor': targetMinor,
       if (targetDate != null) 'target_date': targetDate,
       if (description != null) 'description': description,
+      if (currencyCode != null) 'currency_code': currencyCode,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -9122,6 +9273,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
     Value<int>? targetMinor,
     Value<String?>? targetDate,
     Value<String?>? description,
+    Value<String>? currencyCode,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -9132,6 +9284,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
       targetMinor: targetMinor ?? this.targetMinor,
       targetDate: targetDate ?? this.targetDate,
       description: description ?? this.description,
+      currencyCode: currencyCode ?? this.currencyCode,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -9156,6 +9309,9 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
     if (description.present) {
       map['description'] = Variable<String>(description.value);
     }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -9176,6 +9332,7 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoalRow> {
           ..write('targetMinor: $targetMinor, ')
           ..write('targetDate: $targetDate, ')
           ..write('description: $description, ')
+          ..write('currencyCode: $currencyCode, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -15708,6 +15865,7 @@ typedef $$MoneyTransactionsTableCreateCompanionBuilder =
       required String category,
       required String date,
       Value<String?> description,
+      Value<String> currencyCode,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -15720,6 +15878,7 @@ typedef $$MoneyTransactionsTableUpdateCompanionBuilder =
       Value<String> category,
       Value<String> date,
       Value<String?> description,
+      Value<String> currencyCode,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -15761,6 +15920,11 @@ class $$MoneyTransactionsTableFilterComposer
 
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15814,6 +15978,11 @@ class $$MoneyTransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -15853,6 +16022,11 @@ class $$MoneyTransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
     builder: (column) => column,
   );
 
@@ -15909,6 +16083,7 @@ class $$MoneyTransactionsTableTableManager
                 Value<String> category = const Value.absent(),
                 Value<String> date = const Value.absent(),
                 Value<String?> description = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -15919,6 +16094,7 @@ class $$MoneyTransactionsTableTableManager
                 category: category,
                 date: date,
                 description: description,
+                currencyCode: currencyCode,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -15931,6 +16107,7 @@ class $$MoneyTransactionsTableTableManager
                 required String category,
                 required String date,
                 Value<String?> description = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -15941,6 +16118,7 @@ class $$MoneyTransactionsTableTableManager
                 category: category,
                 date: date,
                 description: description,
+                currencyCode: currencyCode,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -15989,6 +16167,7 @@ typedef $$MoneyBudgetsTableCreateCompanionBuilder =
     MoneyBudgetsCompanion Function({
       required String monthKey,
       required int limitMinor,
+      Value<String> currencyCode,
       required DateTime updatedAt,
       Value<int> rowid,
     });
@@ -15996,6 +16175,7 @@ typedef $$MoneyBudgetsTableUpdateCompanionBuilder =
     MoneyBudgetsCompanion Function({
       Value<String> monthKey,
       Value<int> limitMinor,
+      Value<String> currencyCode,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -16016,6 +16196,11 @@ class $$MoneyBudgetsTableFilterComposer
 
   ColumnFilters<int> get limitMinor => $composableBuilder(
     column: $table.limitMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -16044,6 +16229,11 @@ class $$MoneyBudgetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -16064,6 +16254,11 @@ class $$MoneyBudgetsTableAnnotationComposer
 
   GeneratedColumn<int> get limitMinor => $composableBuilder(
     column: $table.limitMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
     builder: (column) => column,
   );
 
@@ -16104,11 +16299,13 @@ class $$MoneyBudgetsTableTableManager
               ({
                 Value<String> monthKey = const Value.absent(),
                 Value<int> limitMinor = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MoneyBudgetsCompanion(
                 monthKey: monthKey,
                 limitMinor: limitMinor,
+                currencyCode: currencyCode,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -16116,11 +16313,13 @@ class $$MoneyBudgetsTableTableManager
               ({
                 required String monthKey,
                 required int limitMinor,
+                Value<String> currencyCode = const Value.absent(),
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => MoneyBudgetsCompanion.insert(
                 monthKey: monthKey,
                 limitMinor: limitMinor,
+                currencyCode: currencyCode,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -16165,6 +16364,7 @@ typedef $$SavingsGoalsTableCreateCompanionBuilder =
       required int targetMinor,
       Value<String?> targetDate,
       Value<String?> description,
+      Value<String> currencyCode,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -16176,6 +16376,7 @@ typedef $$SavingsGoalsTableUpdateCompanionBuilder =
       Value<int> targetMinor,
       Value<String?> targetDate,
       Value<String?> description,
+      Value<String> currencyCode,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -16242,6 +16443,11 @@ class $$SavingsGoalsTableFilterComposer
 
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -16315,6 +16521,11 @@ class $$SavingsGoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -16353,6 +16564,11 @@ class $$SavingsGoalsTableAnnotationComposer
 
   GeneratedColumn<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
     builder: (column) => column,
   );
 
@@ -16422,6 +16638,7 @@ class $$SavingsGoalsTableTableManager
                 Value<int> targetMinor = const Value.absent(),
                 Value<String?> targetDate = const Value.absent(),
                 Value<String?> description = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -16431,6 +16648,7 @@ class $$SavingsGoalsTableTableManager
                 targetMinor: targetMinor,
                 targetDate: targetDate,
                 description: description,
+                currencyCode: currencyCode,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -16442,6 +16660,7 @@ class $$SavingsGoalsTableTableManager
                 required int targetMinor,
                 Value<String?> targetDate = const Value.absent(),
                 Value<String?> description = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -16451,6 +16670,7 @@ class $$SavingsGoalsTableTableManager
                 targetMinor: targetMinor,
                 targetDate: targetDate,
                 description: description,
+                currencyCode: currencyCode,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,

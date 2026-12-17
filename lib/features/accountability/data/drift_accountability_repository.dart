@@ -116,6 +116,14 @@ final class DriftAccountabilityRepository implements AccountabilityRepository {
   Future<void> addMember(String groupId, String displayName) async {
     final clean = displayName.trim();
     if (clean.isEmpty) throw ArgumentError('Enter a member name.');
+    final existing = await (database.select(
+      database.accountabilityMembers,
+    )..where((row) => row.groupId.equals(groupId))).get();
+    if (existing.any(
+      (row) => row.displayName.toLowerCase() == clean.toLowerCase(),
+    )) {
+      throw ArgumentError('This member label already exists.');
+    }
     await database
         .into(database.accountabilityMembers)
         .insert(
