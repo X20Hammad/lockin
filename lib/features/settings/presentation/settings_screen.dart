@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/firebase/firebase_status.dart';
+import '../../../core/firebase/cloud_sync_service.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/router/route_names.dart';
 import '../../auth/application/auth_controller.dart';
@@ -24,6 +26,8 @@ class SettingsScreen extends ConsumerWidget {
     final currentThemeMode = ref.watch(themeModeControllerProvider);
     final auth = ref.watch(authControllerProvider);
     final interactions = ref.watch(interactionPreferencesProvider);
+    final firebaseStatus = ref.watch(firebaseStatusProvider);
+    final cloudSyncStatus = ref.watch(cloudSyncStatusProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -40,6 +44,35 @@ class SettingsScreen extends ConsumerWidget {
             vertical: AppConstants.spacing20,
           ),
           children: [
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  cloudSyncStatus.kind == CloudSyncStatusKind.synced
+                      ? Icons.cloud_done_outlined
+                      : cloudSyncStatus.kind == CloudSyncStatusKind.offline
+                      ? Icons.cloud_off_outlined
+                      : Icons.sync,
+                ),
+                title: const Text('Local / cloud sync'),
+                subtitle: Text(cloudSyncStatus.message),
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacing12),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  firebaseStatus.isConnected
+                      ? Icons.cloud_done_outlined
+                      : Icons.cloud_off_outlined,
+                  color: firebaseStatus.isConnected
+                      ? colorScheme.secondary
+                      : colorScheme.error,
+                ),
+                title: const Text('Firebase foundation'),
+                subtitle: Text(firebaseStatus.message),
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacing12),
             const LockinSectionHeading(
               title: 'Account',
               eyebrow: 'Lockin cloud',

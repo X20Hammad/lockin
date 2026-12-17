@@ -11,6 +11,7 @@ import 'features/settings/application/theme_mode_controller.dart';
 import 'features/reminders/application/reminder_providers.dart';
 import 'features/focus/application/focus_providers.dart';
 import 'core/application/interaction_preferences.dart';
+import 'core/firebase/cloud_sync_service.dart';
 
 /// Root widget of the Lockin application.
 class LockinApp extends ConsumerStatefulWidget {
@@ -94,6 +95,7 @@ class _LockinAppState extends ConsumerState<LockinApp>
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final interactions = ref.watch(interactionPreferencesProvider);
+    ref.watch(cloudSyncStatusProvider);
 
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(

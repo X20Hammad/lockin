@@ -2,9 +2,12 @@
 
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/providers/shared_preferences_provider.dart';
+import '../../../core/firebase/firebase_status.dart';
+import 'firebase_auth_repository.dart';
 import '../domain/auth_repository.dart';
 import '../domain/auth_state.dart';
 import '../domain/lockin_user.dart';
@@ -14,6 +17,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Provider for the authentication repository implementation.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final preferences = ref.watch(sharedPreferencesProvider);
+  final status = ref.watch(firebaseStatusProvider);
+  if (status.isConnected) {
+    return FirebaseAuthRepository(
+      auth: FirebaseAuth.instance,
+      preferences: preferences,
+    );
+  }
   final repository = LocalAuthRepository(preferences);
   ref.onDispose(repository.dispose);
   return repository;
@@ -74,6 +84,16 @@ final class LocalAuthRepository implements AuthRepository {
       'Password reset is not available until account authentication is enabled.',
     );
   }
+
+  @override
+  Future<void> sendEmailVerification() {
+    throw const AuthenticationNotImplementedException(
+      'Email verification is unavailable until account authentication is enabled.',
+    );
+  }
+
+  @override
+  Future<LockinUser?> refreshEmailVerification() async => null;
 
   @override
   Future<void> migrateGuestDataForUser({required LockinUser user}) {

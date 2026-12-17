@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/settings/application/admin_theme_controller.dart';
+import '../firebase/firebase_status.dart';
 
 class AdminPlaceholderPage extends StatelessWidget {
   const AdminPlaceholderPage({
@@ -52,9 +53,22 @@ class AdminSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(adminThemeControllerProvider);
+    final firebaseStatus = ref.watch(firebaseStatusProvider);
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        Card(
+          child: ListTile(
+            leading: Icon(
+              firebaseStatus.isConnected
+                  ? Icons.cloud_done_outlined
+                  : Icons.cloud_off_outlined,
+            ),
+            title: const Text('Firebase foundation'),
+            subtitle: Text(firebaseStatus.message),
+          ),
+        ),
+        const SizedBox(height: 12),
         Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         Card(

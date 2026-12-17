@@ -1,6 +1,5 @@
 // GoRouter configuration with demo protected-route handling.
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +10,9 @@ import '../../features/auth/presentation/unauthorized_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/content/presentation/content_screen.dart';
 import '../../features/challenges/presentation/challenge_screen.dart';
+import '../../features/reports/presentation/reports_screen.dart';
+import '../../features/analytics/presentation/analytics_screen.dart';
+import '../../features/monitoring/presentation/monitoring_screen.dart';
 import '../../features/users/presentation/users_screen.dart';
 import '../../features/users/presentation/user_detail_screen.dart';
 import '../../features/shell/presentation/admin_shell.dart';
@@ -82,27 +84,15 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AdminRoutes.reports,
-            builder: (context, state) => const AdminPlaceholderPage(
-              title: 'Reports & Feedback',
-              subtitle: 'Review product reports and user feedback',
-              icon: Icons.report_gmailerrorred_outlined,
-            ),
+            builder: (context, state) => const ReportsScreen(),
           ),
           GoRoute(
             path: AdminRoutes.analytics,
-            builder: (context, state) => const AdminPlaceholderPage(
-              title: 'Analytics',
-              subtitle: 'Future engagement and feature analytics',
-              icon: Icons.query_stats_outlined,
-            ),
+            builder: (context, state) => const AnalyticsScreen(),
           ),
           GoRoute(
             path: AdminRoutes.monitoring,
-            builder: (context, state) => const AdminPlaceholderPage(
-              title: 'System Monitoring',
-              subtitle: 'Demo service and platform status',
-              icon: Icons.monitor_heart_outlined,
-            ),
+            builder: (context, state) => const MonitoringScreen(),
           ),
           GoRoute(
             path: AdminRoutes.settings,

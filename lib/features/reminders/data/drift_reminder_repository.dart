@@ -174,7 +174,9 @@ final class DriftReminderRepository implements ReminderRepository {
     final prefix = 'reminder:${reminder.id}:';
     await notifications.cancelPayload(prefix);
     if (!reminder.enabled) {
-      NotificationLog.info('Reminder ${reminder.id} is disabled; schedules cleared.');
+      NotificationLog.info(
+        'Reminder ${reminder.id} is disabled; schedules cleared.',
+      );
       return;
     }
     final commitment =

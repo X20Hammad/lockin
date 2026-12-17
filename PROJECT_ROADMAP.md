@@ -258,7 +258,7 @@ must not be a hidden admin screen inside the user app.
 
 ### Module 15 --- Reports and feedback
 
-**Status:** Not started
+**Status:** Implemented; Admin tests and Web build passed
 
 -   Feedback/report inbox.
 -   Status filters and detail views.
@@ -267,7 +267,7 @@ must not be a hidden admin screen inside the user app.
 
 ### Module 16 --- Admin analytics and monitoring
 
-**Status:** Not started
+**Status:** Implemented; Admin tests and Web build passed; Open Library fix and focused API tests passed
 
 -   Registration, retention and engagement views.
 -   Focus and feature-usage trends.
@@ -296,7 +296,7 @@ profile page are optional in the supplied brief.
 
 ### Module 18 --- Firebase project setup and architecture
 
-**Status:** Not started
+**Status:** Implemented; safe scaffolding/build verification complete; live Firebase connection blocked by missing project configuration
 
 -   Create/configure Firebase project and register Android and web apps.
 -   Configure environment-specific options.
@@ -306,7 +306,7 @@ profile page are optional in the supplied brief.
 
 ### Module 19 --- Firebase Authentication
 
-**Status:** Not started
+**Status:** Implemented; Android configuration verified and mocked tests passed; live Firebase authentication test pending authorized credentials
 
 -   Email/password signup and login.
 -   Logout and password reset.
@@ -318,7 +318,7 @@ profile page are optional in the supplied brief.
 
 ### Module 20 --- Firestore integration
 
-**Status:** Not started
+**Status:** Implemented; local/Firestore sync foundation and secure rules complete; live Firebase synchronization blocked on console rules/custom-claims provisioning
 
 -   Persist user profiles and relevant application data.
 -   Implement create/read/update/delete operations.

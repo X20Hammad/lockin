@@ -25,6 +25,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   String? _error;
+  bool _sent = false;
 
   @override
   void dispose() {
@@ -35,16 +36,25 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _error = null);
+    setState(() => _sent = false);
     try {
       await ref
           .read(authControllerProvider.notifier)
           .sendPasswordReset(email: _emailController.text.trim());
+      if (mounted) {
+        setState(() {
+          _sent = true;
+        });
+      }
     } on AuthenticationNotImplementedException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
+        final authError = ref.read(authControllerProvider).error;
         setState(() {
-          _error = 'Could not send the reset request. Please try again.';
+          _error =
+              authError ??
+              'Could not send the reset request. Please try again.';
         });
       }
     }
@@ -67,6 +77,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               validator: AuthValidation.email,
             ),
             const SizedBox(height: AppConstants.spacing16),
+            if (_sent) ...[
+              const Text(
+                'If an account exists for that email, a password-reset link was sent.',
+              ),
+              const SizedBox(height: AppConstants.spacing12),
+            ],
             if (_error != null) ...[
               Text(
                 _error!,

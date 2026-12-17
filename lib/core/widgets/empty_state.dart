@@ -43,7 +43,8 @@ class EmptyState extends StatelessWidget {
               shape: BoxShape.circle,
               color: Theme.of(context).colorScheme.primaryContainer,
               border: Border.all(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
+                color: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.28),
               ),
             ),
             child: Icon(

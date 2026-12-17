@@ -93,9 +93,7 @@ class _NavigationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final duration = reduceMotion
-        ? Duration.zero
-        : AppConstants.durationMedium;
+    final duration = reduceMotion ? Duration.zero : AppConstants.durationMedium;
     return Semantics(
       button: true,
       selected: selected,
@@ -110,7 +108,9 @@ class _NavigationItem extends StatelessWidget {
             child: AnimatedContainer(
               duration: duration,
               curve: Curves.easeOutCubic,
-              margin: const EdgeInsets.symmetric(vertical: AppConstants.spacing8),
+              margin: const EdgeInsets.symmetric(
+                vertical: AppConstants.spacing8,
+              ),
               decoration: BoxDecoration(
                 gradient: selected
                     ? LinearGradient(
@@ -131,7 +131,9 @@ class _NavigationItem extends StatelessWidget {
                     child: Icon(
                       selected ? destination.$2 : destination.$1,
                       size: AppConstants.iconMedium,
-                      color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: AppConstants.spacing2),
@@ -141,7 +143,9 @@ class _NavigationItem extends StatelessWidget {
                     style: Theme.of(context).textTheme.labelSmall!.copyWith(
                       fontSize: 10,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
                     ),
                     child: Text(destination.$3, maxLines: 1),
                   ),

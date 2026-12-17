@@ -98,7 +98,9 @@ class CategoryPicker extends ConsumerWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Could not delete this category.'),
+                                      content: Text(
+                                        'Could not delete this category.',
+                                      ),
                                     ),
                                   );
                                 }

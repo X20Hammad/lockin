@@ -64,20 +64,18 @@ final class FocusBlockingPlatform {
   /// Loads one launcher icon as PNG bytes, or null if the package disappeared.
   Future<Uint8List?> loadAppIcon(String packageName) async {
     if (!isSupported) return null;
-    final icon = await _channel.invokeMethod<Uint8List>(
-      'loadAppIcon',
-      {'packageName': packageName},
-    );
+    final icon = await _channel.invokeMethod<Uint8List>('loadAppIcon', {
+      'packageName': packageName,
+    });
     return icon;
   }
 
   /// Persists the selected packages in native SharedPreferences.
   Future<void> saveSelectedPackages(Set<String> packageNames) async {
     if (!isSupported) return;
-    await _channel.invokeMethod<void>(
-      'saveSelectedPackages',
-      {'packageNames': packageNames.toList(growable: false)},
-    );
+    await _channel.invokeMethod<void>('saveSelectedPackages', {
+      'packageNames': packageNames.toList(growable: false),
+    });
   }
 
   /// Synchronizes the durable Focus session snapshot used by the service.
@@ -97,10 +95,9 @@ final class FocusBlockingPlatform {
   /// Stores the user's affirmative accessibility disclosure decision.
   Future<void> setDisclosureAccepted(bool accepted) async {
     if (!isSupported) return;
-    await _channel.invokeMethod<void>(
-      'setDisclosureAccepted',
-      {'accepted': accepted},
-    );
+    await _channel.invokeMethod<void>('setDisclosureAccepted', {
+      'accepted': accepted,
+    });
   }
 
   /// Opens Android's user-controlled Accessibility settings.
@@ -118,9 +115,8 @@ final class FocusBlockingPlatform {
   /// Clears a native end request after Drift has persisted its result.
   Future<void> clearPendingEarlyEnd(String sessionId) async {
     if (!isSupported) return;
-    await _channel.invokeMethod<void>(
-      'clearPendingEarlyEnd',
-      {'sessionId': sessionId},
-    );
+    await _channel.invokeMethod<void>('clearPendingEarlyEnd', {
+      'sessionId': sessionId,
+    });
   }
 }

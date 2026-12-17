@@ -20,6 +20,7 @@ import '../../features/auth/application/auth_route_guard.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
+import '../../features/auth/presentation/email_verification_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/calendar/presentation/calendar_screen.dart';
 import '../domain/calendar_date.dart';
@@ -250,6 +251,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) =>
             _lockinRoutePage(state: state, child: const ForgotPasswordScreen()),
+      ),
+      GoRoute(
+        path: RoutePaths.emailVerification,
+        name: RouteNames.emailVerification,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _lockinRoutePage(
+          state: state,
+          child: const EmailVerificationScreen(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.profile,

@@ -250,7 +250,9 @@ final class LocalNotificationService {
         '(payload: $payload).',
       );
     } catch (error) {
-      NotificationLog.error('Scheduling failed id=$id (payload: $payload): $error');
+      NotificationLog.error(
+        'Scheduling failed id=$id (payload: $payload): $error',
+      );
       rethrow;
     }
   }
@@ -287,7 +289,9 @@ final class LocalNotificationService {
       );
       NotificationLog.info('Shown id=$id (payload: $payload).');
     } catch (error) {
-      NotificationLog.error('Showing id=$id failed (payload: $payload): $error');
+      NotificationLog.error(
+        'Showing id=$id failed (payload: $payload): $error',
+      );
       rethrow;
     }
   }

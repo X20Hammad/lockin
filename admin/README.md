@@ -82,3 +82,30 @@ Both routes use replaceable repositories and Riverpod providers. Existing role p
 Module 12 uses a deterministic in-memory demo repository. Dashboard ranges, metrics, charts, feature usage, activity categories, and system statuses change only when the selected range or filter changes.
 
 All dashboard values are fictional sample data and are not real platform statistics.
+
+## Module 15 demo reports and feedback
+
+The Reports route contains separate Reports and Feedback tabs using deterministic fictional records.
+
+- Reports support search, status/priority/category filters, sorting, summary metrics, assignment, status and priority updates, internal notes, confirmation, and audit timelines.
+- Feedback supports search, category/status/sort filters, rating summaries, status updates, internal notes, and demo detail views.
+
+Super Admin, Admin, and Moderator roles can manage demo records. Support can view records but cannot mutate them. Internal notes remain private demo fields. No real moderation, notification, account, or content action occurs.
+
+## Module 16 demo analytics and monitoring
+
+The Analytics route provides four deterministic date ranges, platform metrics, trend comparisons, feature activity, moderation distributions, feedback ratings, content activity, and challenge status charts.
+
+The Monitoring route provides clearly simulated service statuses, refresh timestamps, events, incident history, and administrative activity filters. It does not claim real infrastructure health or uptime.
+
+## Module 20 Firebase foundation
+
+The mobile app now has authenticated Firestore profile and task/habit synchronization boundaries. Drift remains local-first, guest data stays local, and conflict resolution prefers newer `updatedAt` records.
+
+The Admin Users route includes a trusted custom-claim check and a read-only Firestore profile provider. It remains a demo Admin app until Firebase-backed Admin authentication and server-provisioned claims are implemented. No demo role grants trusted Admin access.
+
+## Firebase foundation
+
+The Admin app includes Firebase Core, Firestore, Authentication, Analytics, and Storage dependencies plus startup status reporting. Firebase initialization remains configuration-aware and does not claim a live connection when credentials are missing.
+
+Current demo authentication is unchanged. See `docs/FIREBASE_SETUP.md` and `docs/MODULE_18_IMPLEMENTATION.md` for FlutterFire registration and setup commands.

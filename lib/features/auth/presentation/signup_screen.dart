@@ -1,6 +1,5 @@
 // Sign-up UI for future account authentication.
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,12 +47,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
+      final auth = ref.read(authControllerProvider);
+      if (!mounted) return;
+      if (auth.isAuthenticated) {
+        context.go(RoutePaths.emailVerification);
+      }
     } on AuthenticationNotImplementedException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
+        final authError = ref.read(authControllerProvider).error;
         setState(
-          () => _error = 'Could not create the account. Please try again.',
+          () => _error =
+              authError ?? 'Could not create the account. Please try again.',
         );
       }
     }

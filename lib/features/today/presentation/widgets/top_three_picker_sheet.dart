@@ -41,7 +41,8 @@ class TopThreePickerSheet extends ConsumerWidget {
                       const Center(child: CircularProgressIndicator()),
                   error: (_, _) => Center(
                     child: TextButton.icon(
-                      onPressed: () => ref.invalidate(allActiveTaskItemsProvider),
+                      onPressed: () =>
+                          ref.invalidate(allActiveTaskItemsProvider),
                       icon: const Icon(Icons.refresh),
                       label: const Text('Tasks are unavailable. Retry'),
                     ),
@@ -75,7 +76,9 @@ class TopThreePickerSheet extends ConsumerWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Could not add this task to the Top 3.'),
+                                      content: Text(
+                                        'Could not add this task to the Top 3.',
+                                      ),
                                     ),
                                   );
                                 }

@@ -11,27 +11,28 @@ import 'app_text_styles.dart';
 abstract final class AppTheme {
   /// Builds the light [ThemeData].
   static ThemeData get lightTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primarySeed,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: AppColors.lightPrimary,
-      onPrimary: AppColors.lightOnPrimary,
-      primaryContainer: AppColors.lightPrimaryContainer,
-      onPrimaryContainer: AppColors.lightOnPrimaryContainer,
-      secondary: AppColors.lightSecondary,
-      onSecondary: AppColors.lightOnSecondary,
-      tertiary: AppColors.lightTertiary,
-      surface: AppColors.lightSurface,
-      onSurface: AppColors.lightOnSurface,
-      surfaceTint: AppColors.lightPrimary,
-      surfaceContainer: AppColors.lightSurfaceContainer,
-      surfaceContainerHigh: AppColors.lightSurfaceContainerHigh,
-      surfaceContainerHighest: AppColors.lightSurfaceContainerHighest,
-      onSurfaceVariant: AppColors.lightOnSurfaceVariant,
-      outline: AppColors.lightOutline,
-      outlineVariant: AppColors.lightOutlineVariant,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primarySeed,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: AppColors.lightPrimary,
+          onPrimary: AppColors.lightOnPrimary,
+          primaryContainer: AppColors.lightPrimaryContainer,
+          onPrimaryContainer: AppColors.lightOnPrimaryContainer,
+          secondary: AppColors.lightSecondary,
+          onSecondary: AppColors.lightOnSecondary,
+          tertiary: AppColors.lightTertiary,
+          surface: AppColors.lightSurface,
+          onSurface: AppColors.lightOnSurface,
+          surfaceTint: AppColors.lightPrimary,
+          surfaceContainer: AppColors.lightSurfaceContainer,
+          surfaceContainerHigh: AppColors.lightSurfaceContainerHigh,
+          surfaceContainerHighest: AppColors.lightSurfaceContainerHighest,
+          onSurfaceVariant: AppColors.lightOnSurfaceVariant,
+          outline: AppColors.lightOutline,
+          outlineVariant: AppColors.lightOutlineVariant,
+        );
 
     final textTheme = AppTextStyles.createTextTheme(
       textColor: AppColors.lightOnSurface,
@@ -43,27 +44,28 @@ abstract final class AppTheme {
 
   /// Builds the dark [ThemeData].
   static ThemeData get darkTheme {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primarySeed,
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: AppColors.darkPrimary,
-      onPrimary: AppColors.darkOnPrimary,
-      primaryContainer: AppColors.darkPrimaryContainer,
-      onPrimaryContainer: AppColors.darkOnPrimaryContainer,
-      secondary: AppColors.darkSecondary,
-      onSecondary: AppColors.darkOnSecondary,
-      tertiary: AppColors.darkTertiary,
-      surface: AppColors.darkSurface,
-      onSurface: AppColors.darkOnSurface,
-      surfaceTint: AppColors.darkPrimary,
-      surfaceContainer: AppColors.darkSurfaceContainer,
-      surfaceContainerHigh: AppColors.darkSurfaceContainerHigh,
-      surfaceContainerHighest: AppColors.darkSurfaceContainerHighest,
-      onSurfaceVariant: AppColors.darkOnSurfaceVariant,
-      outline: AppColors.darkOutline,
-      outlineVariant: AppColors.darkOutlineVariant,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primarySeed,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: AppColors.darkPrimary,
+          onPrimary: AppColors.darkOnPrimary,
+          primaryContainer: AppColors.darkPrimaryContainer,
+          onPrimaryContainer: AppColors.darkOnPrimaryContainer,
+          secondary: AppColors.darkSecondary,
+          onSecondary: AppColors.darkOnSecondary,
+          tertiary: AppColors.darkTertiary,
+          surface: AppColors.darkSurface,
+          onSurface: AppColors.darkOnSurface,
+          surfaceTint: AppColors.darkPrimary,
+          surfaceContainer: AppColors.darkSurfaceContainer,
+          surfaceContainerHigh: AppColors.darkSurfaceContainerHigh,
+          surfaceContainerHighest: AppColors.darkSurfaceContainerHighest,
+          onSurfaceVariant: AppColors.darkOnSurfaceVariant,
+          outline: AppColors.darkOutline,
+          outlineVariant: AppColors.darkOutlineVariant,
+        );
 
     final textTheme = AppTextStyles.createTextTheme(
       textColor: AppColors.darkOnSurface,
@@ -140,7 +142,9 @@ abstract final class AppTheme {
         color: colorScheme.surfaceContainer,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppConstants.radius16),
-          side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.72)),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.72),
+          ),
         ),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -231,20 +235,26 @@ abstract final class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
         selectedColor: colorScheme.primaryContainer,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius8)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radius8),
+        ),
         side: BorderSide(color: colorScheme.outlineVariant),
         labelStyle: textTheme.labelMedium,
         padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing8),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainer,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radius16),
+        ),
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.radius12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radius12),
+        ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         linearTrackColor: colorScheme.surfaceContainerHigh,

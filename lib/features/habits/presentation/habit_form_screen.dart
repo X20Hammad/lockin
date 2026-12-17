@@ -337,9 +337,11 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         if (mounted) context.pop();
       } on Exception {
         if (mounted) {
-          setState(() => _error = archive
-              ? 'Could not archive this habit.'
-              : 'Could not delete this habit.');
+          setState(
+            () => _error = archive
+                ? 'Could not archive this habit.'
+                : 'Could not delete this habit.',
+          );
         }
       }
     }
@@ -353,7 +355,10 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    if (widget.habitId != null && !_loading && _item == null && _error != null) {
+    if (widget.habitId != null &&
+        !_loading &&
+        _item == null &&
+        _error != null) {
       return Scaffold(
         appBar: AppBar(),
         body: EmptyState(

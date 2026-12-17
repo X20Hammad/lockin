@@ -46,7 +46,9 @@ final class DemoAdminAuthRepository implements AdminAuthRepository {
       throw ArgumentError('Use demo123 for this local demo account.');
     }
     final clean = email.trim().toLowerCase();
-    final role = clean.contains('moderator')
+    final role = clean.contains('superadmin')
+        ? AdminRole.superAdmin
+        : clean.contains('moderator')
         ? AdminRole.moderator
         : clean.contains('support')
         ? AdminRole.support

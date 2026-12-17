@@ -8,6 +8,7 @@ import '../../auth/application/admin_auth_controller.dart';
 import '../../auth/domain/admin_user.dart';
 import '../application/user_providers.dart';
 import '../data/demo_user_repository.dart';
+import '../data/firestore_user_repository.dart';
 import '../domain/demo_user.dart';
 
 class UsersScreen extends ConsumerWidget {
@@ -22,6 +23,7 @@ class UsersScreen extends ConsumerWidget {
     final auth = ref.watch(adminAuthControllerProvider).value;
     final canManage =
         auth?.user?.hasPermission(AdminPermission.manageUsers) ?? false;
+    final trustedUsers = ref.watch(trustedFirestoreUsersProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -34,6 +36,28 @@ class UsersScreen extends ConsumerWidget {
             32,
           ),
           children: [
+            trustedUsers.when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'Firebase user directory unavailable: trusted access could not load.',
+                  ),
+                ),
+              ),
+              data: (realUsers) => Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    realUsers == null
+                        ? 'Real Firebase users unavailable: Firebase custom-claim Admin authorization is required.'
+                        : 'Real Firebase profiles available: ${realUsers.length} profile${realUsers.length == 1 ? '' : 's'}.',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

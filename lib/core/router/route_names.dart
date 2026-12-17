@@ -31,6 +31,7 @@ abstract final class RouteNames {
   static const String login = 'login';
   static const String signUp = 'sign-up';
   static const String forgotPassword = 'forgot-password';
+  static const String emailVerification = 'email-verification';
 
   /// Local profile and personalization route.
   static const String profile = 'profile';
@@ -93,6 +94,7 @@ abstract final class RoutePaths {
   static const String login = '/login';
   static const String signUp = '/sign-up';
   static const String forgotPassword = '/forgot-password';
+  static const String emailVerification = '/email-verification';
 
   /// Local profile and gamification route.
   static const String profile = '/profile';

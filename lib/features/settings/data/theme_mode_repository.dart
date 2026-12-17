@@ -25,7 +25,9 @@ class ThemeModeRepository {
 
   /// Reads the persisted theme mode. Defaults to [ThemeMode.system] if unset.
   ThemeMode getThemeMode() {
-    final value = _sharedPreferences.getString(AppConstants.themeModeStorageKey);
+    final value = _sharedPreferences.getString(
+      AppConstants.themeModeStorageKey,
+    );
     switch (value) {
       case _lightValue:
         return ThemeMode.light;
@@ -48,6 +50,9 @@ class ThemeModeRepository {
       case ThemeMode.system:
         value = _systemValue;
     }
-    return _sharedPreferences.setString(AppConstants.themeModeStorageKey, value);
+    return _sharedPreferences.setString(
+      AppConstants.themeModeStorageKey,
+      value,
+    );
   }
 }

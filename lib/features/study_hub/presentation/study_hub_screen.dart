@@ -173,6 +173,12 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
           _error!,
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
+        const SizedBox(height: AppConstants.spacing8),
+        OutlinedButton.icon(
+          onPressed: _loading ? null : () => _searchBooks(),
+          icon: const Icon(Icons.refresh),
+          label: const Text('Retry search'),
+        ),
       ],
       if (_loading)
         const Padding(

@@ -79,10 +79,13 @@ abstract final class AppColors {
 
   /// High priority color.
   static const Color priorityHigh = Color(0xFFB42318);
+
   /// Low priority accent with contrast on dark surfaces.
   static const Color darkPriorityLow = Color(0xFF73D695);
+
   /// Medium priority accent with contrast on dark surfaces.
   static const Color darkPriorityMedium = Color(0xFFFFC477);
+
   /// High priority accent with contrast on dark surfaces.
   static const Color darkPriorityHigh = Color(0xFFFF8A80);
 }

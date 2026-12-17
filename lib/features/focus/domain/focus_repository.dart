@@ -10,8 +10,12 @@ abstract interface class FocusRepository {
 
   /// Streams recent completed and cancelled session history.
   Stream<List<FocusSession>> watchHistory();
+
   /// Watches completed sessions whose completion day is inside the range.
-  Stream<List<FocusSession>> watchCompletedInRange(CalendarDate from, CalendarDate to);
+  Stream<List<FocusSession>> watchCompletedInRange(
+    CalendarDate from,
+    CalendarDate to,
+  );
 
   /// Loads the current running or paused session.
   Future<FocusSession?> getActive();

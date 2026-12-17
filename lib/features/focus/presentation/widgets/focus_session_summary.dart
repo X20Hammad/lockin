@@ -24,10 +24,8 @@ class FocusSessionSummary extends StatelessWidget {
               ? Duration.zero
               : const Duration(milliseconds: 420),
           curve: Curves.easeOutBack,
-          builder: (context, scale, child) => Transform.scale(
-            scale: scale,
-            child: child,
-          ),
+          builder: (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
           child: Icon(
             session.status == FocusSessionStatus.completed
                 ? Icons.check_circle_outline_rounded

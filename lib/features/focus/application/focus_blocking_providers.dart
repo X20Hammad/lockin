@@ -18,9 +18,8 @@ final focusBlockingStatusProvider = FutureProvider<FocusBlockingStatus>(
 );
 
 /// Lazily loads one launcher icon and caches it while the provider is alive.
-final focusBlockingAppIconProvider =
-    FutureProvider.autoDispose.family<Uint8List?, String>(
-      (ref, packageName) => ref
-          .watch(focusBlockingPlatformProvider)
-          .loadAppIcon(packageName),
+final focusBlockingAppIconProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>(
+      (ref, packageName) =>
+          ref.watch(focusBlockingPlatformProvider).loadAppIcon(packageName),
     );

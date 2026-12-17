@@ -6,7 +6,12 @@ import 'package:flutter/foundation.dart';
 @immutable
 final class LockinUser {
   /// Creates a Lockin user record.
-  const LockinUser({required this.id, required this.email, this.displayName});
+  const LockinUser({
+    required this.id,
+    required this.email,
+    this.displayName,
+    this.emailVerified = false,
+  });
 
   /// Stable account identifier supplied by the future authentication provider.
   final String id;
@@ -16,6 +21,9 @@ final class LockinUser {
 
   /// Optional display name, synchronized from the future profile repository.
   final String? displayName;
+
+  /// Whether Firebase has verified this email address.
+  final bool emailVerified;
 }
 
 /// Account profile data kept separate from authentication credentials.

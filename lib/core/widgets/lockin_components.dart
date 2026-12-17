@@ -100,7 +100,8 @@ class LockinSectionHeading extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppConstants.radius8),
             boxShadow: [
               BoxShadow(
-                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.35),
+                color: Theme.of(context).colorScheme.secondary
+                    .withValues(alpha: 0.35),
                 blurRadius: 10,
               ),
             ],

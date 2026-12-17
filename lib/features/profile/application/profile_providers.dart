@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/local_profile_repository.dart';
 import '../domain/lockin_profile.dart';
 import '../domain/personalization.dart';
+import '../../../core/firebase/cloud_sync_service.dart';
+import '../../auth/application/auth_controller.dart';
 
 final profileProvider = AsyncNotifierProvider<ProfileController, LockinProfile>(
   ProfileController.new,
@@ -24,6 +26,12 @@ class ProfileController extends AsyncNotifier<LockinProfile> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       await ref.read(profileRepositoryProvider).saveProfile(profile);
+      final auth = ref.read(authControllerProvider);
+      if (auth.isAuthenticated) {
+        await ref
+            .read(cloudSyncServiceProvider)
+            .syncProfileOnly(uid: auth.user!.id, profile: profile);
+      }
       return profile;
     });
   }

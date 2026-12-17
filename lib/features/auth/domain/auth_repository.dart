@@ -37,6 +37,12 @@ abstract interface class AuthRepository {
   /// Sends a password-reset request.
   Future<void> sendPasswordReset({required String email});
 
+  /// Sends a fresh email-verification message to the current account.
+  Future<void> sendEmailVerification();
+
+  /// Reloads the current Firebase user and returns its current state.
+  Future<LockinUser?> refreshEmailVerification();
+
   /// Future migration boundary for associating existing local data with [user].
   ///
   /// This must be an explicit, reviewed synchronization operation; it must not

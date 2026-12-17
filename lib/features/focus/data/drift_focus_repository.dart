@@ -106,13 +106,43 @@ final class DriftFocusRepository implements FocusRepository {
   }
 
   @override
-  Stream<List<FocusSession>> watchCompletedInRange(CalendarDate from, CalendarDate to) {
+  Stream<List<FocusSession>> watchCompletedInRange(
+    CalendarDate from,
+    CalendarDate to,
+  ) {
     final lower = DateTime(from.year, from.month, from.day).toUtc();
-    final upper = DateTime(to.addDays(1).year, to.addDays(1).month, to.addDays(1).day).toUtc();
-    final query = database.select(database.focusSessions).join([
-      leftOuterJoin(database.commitments, database.commitments.id.equalsExp(database.focusSessions.commitmentId)),
-    ])..where(database.focusSessions.status.equals(FocusSessionStatus.completed.name) & database.focusSessions.completedAt.isBiggerOrEqualValue(lower) & database.focusSessions.completedAt.isSmallerThanValue(upper))..orderBy([OrderingTerm.asc(database.focusSessions.completedAt)]);
-    return query.watch().map((rows) => rows.map((row) => _map(row.readTable(database.focusSessions), row.readTableOrNull(database.commitments))).toList(growable: false));
+    final upper = DateTime(
+      to.addDays(1).year,
+      to.addDays(1).month,
+      to.addDays(1).day,
+    ).toUtc();
+    final query =
+        database.select(database.focusSessions).join([
+            leftOuterJoin(
+              database.commitments,
+              database.commitments.id.equalsExp(
+                database.focusSessions.commitmentId,
+              ),
+            ),
+          ])
+          ..where(
+            database.focusSessions.status.equals(
+                  FocusSessionStatus.completed.name,
+                ) &
+                database.focusSessions.completedAt.isBiggerOrEqualValue(lower) &
+                database.focusSessions.completedAt.isSmallerThanValue(upper),
+          )
+          ..orderBy([OrderingTerm.asc(database.focusSessions.completedAt)]);
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (row) => _map(
+              row.readTable(database.focusSessions),
+              row.readTableOrNull(database.commitments),
+            ),
+          )
+          .toList(growable: false),
+    );
   }
 
   @override
