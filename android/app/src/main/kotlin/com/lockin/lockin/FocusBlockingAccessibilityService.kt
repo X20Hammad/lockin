@@ -23,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.max
 
@@ -47,13 +48,14 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
                 return
             }
             visibleSessionId = snapshot.sessionId
-            timerText?.text = remainingTime(snapshot.endsAtEpochMillis)
+            updateTimerText(snapshot.endsAtEpochMillis)
             mainHandler.postDelayed(this, 1000L)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        connectedService = WeakReference(this)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         try {
             protectedPackages = LaunchableAppCatalog.protectedPackages(packageManager)
@@ -78,8 +80,12 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
             removeOverlay()
             return
         }
-        if (packageName == this.packageName ||
-            packageName in protectedPackages ||
+        if (packageName == this.packageName) {
+            // The accessibility overlay also belongs to Lockin. MainActivity.onResume
+            // removes it when Lockin itself comes forward.
+            return
+        }
+        if (packageName in protectedPackages ||
             LaunchableAppCatalog.isCriticalPackageName(packageName)
         ) {
             removeOverlay()
@@ -90,11 +96,6 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
         val selected = FocusBlockingStateStore.selectedPackages(this)
         if (session == null || packageName !in selected) {
             removeOverlay()
-            return
-        }
-        if (overlay != null && blockedPackage == packageName &&
-            visibleSessionId == session.sessionId
-        ) {
             return
         }
         showOverlay(packageName, session.sessionId, session.endsAtEpochMillis)
@@ -111,6 +112,9 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         removeOverlay()
+        if (connectedService?.get() === this) {
+            connectedService = null
+        }
         super.onDestroy()
     }
 
@@ -119,6 +123,11 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
         sessionId: String,
         endsAtEpochMillis: Long,
     ) {
+        if (overlay != null && blockedPackage == packageName) {
+            visibleSessionId = sessionId
+            updateTimerText(endsAtEpochMillis)
+            return
+        }
         removeOverlay()
         val manager = windowManager ?: return
         val screen = createBlockingScreen()
@@ -138,7 +147,7 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
         try {
             manager.addView(screen, params)
             overlay = screen
-            timerText?.text = remainingTime(endsAtEpochMillis)
+            updateTimerText(endsAtEpochMillis)
             mainHandler.postDelayed(countdown, 1000L)
         } catch (error: WindowManager.BadTokenException) {
             Log.e(TAG, "Could not display the Focus blocking overlay.", error)
@@ -426,10 +435,26 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun updateTimerText(endsAtEpochMillis: Long) {
+        val text = remainingTime(endsAtEpochMillis)
+        if (timerText?.text != text) {
+            timerText?.text = text
+        }
+    }
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    private fun removeOverlayWhenLockinResumes() {
+        removeOverlay()
+    }
+
     companion object {
         private const val TAG = "lockin/focus_blocking"
+        private var connectedService: WeakReference<FocusBlockingAccessibilityService>? = null
+
+        fun onLockinResumed() {
+            connectedService?.get()?.removeOverlayWhenLockinResumes()
+        }
     }
 }
