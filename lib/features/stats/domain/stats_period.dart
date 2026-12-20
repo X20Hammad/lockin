@@ -9,8 +9,10 @@ enum StatsPeriod { thisWeek, thisMonth, last30Days, thisYear }
 final class StatsDateRange {
   /// Creates an inclusive range.
   const StatsDateRange(this.from, this.to);
+
   /// First included day.
   final CalendarDate from;
+
   /// Last included day.
   final CalendarDate to;
 }

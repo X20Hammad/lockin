@@ -13,6 +13,18 @@ import 'tables/reminders.dart';
 import 'tables/focus_sessions.dart';
 import 'tables/weekly_reviews.dart';
 import 'tables/weekly_priorities.dart';
+import 'tables/xp_events.dart';
+import 'tables/achievements.dart';
+import 'tables/challenge_completions.dart';
+import 'tables/accountability_groups.dart';
+import 'tables/accountability_members.dart';
+import 'tables/accountability_challenges.dart';
+import 'tables/reading_books.dart';
+import 'tables/reading_goals.dart';
+import 'tables/money_transactions.dart';
+import 'tables/money_budgets.dart';
+import 'tables/savings_goals.dart';
+import 'tables/savings_contributions.dart';
 part 'app_database.g.dart';
 
 /// Local database for commitments, completion history, priorities, reminders, and focus sessions.
@@ -26,6 +38,18 @@ part 'app_database.g.dart';
     FocusSessions,
     WeeklyReviews,
     WeeklyPriorities,
+    XpEvents,
+    Achievements,
+    ChallengeCompletions,
+    AccountabilityGroups,
+    AccountabilityMembers,
+    AccountabilityChallenges,
+    ReadingBooks,
+    ReadingGoals,
+    MoneyTransactions,
+    MoneyBudgets,
+    SavingsGoals,
+    SavingsContributions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -40,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forExecutor(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,6 +89,48 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(focusSessions, focusSessions.taskTitle);
         await customStatement(
           'UPDATE focus_sessions SET task_title = (SELECT title FROM commitments WHERE commitments.id = focus_sessions.commitment_id) WHERE commitment_id IS NOT NULL',
+        );
+      }
+      if (from < 8) {
+        await m.createTable(xpEvents);
+        await m.createTable(achievements);
+        await m.createTable(challengeCompletions);
+      }
+      if (from < 9) {
+        await m.addColumn(commitments, commitments.plannedStartMinutes);
+        await m.addColumn(commitments, commitments.plannedDurationMinutes);
+      }
+      if (from < 10) {
+        await m.createTable(accountabilityGroups);
+        await m.createTable(accountabilityMembers);
+        await m.createTable(accountabilityChallenges);
+      }
+      if (from < 11) {
+        await m.createTable(readingBooks);
+        await m.createTable(readingGoals);
+        await m.createTable(moneyTransactions);
+        await m.createTable(moneyBudgets);
+        await m.createTable(savingsGoals);
+        await m.createTable(savingsContributions);
+        await customStatement(
+          'CREATE INDEX money_transactions_date ON money_transactions (date)',
+        );
+        await customStatement(
+          'CREATE INDEX savings_contributions_goal ON savings_contributions (goal_id)',
+        );
+      }
+      if (from < 12) {
+        await m.addColumn(moneyTransactions, moneyTransactions.currencyCode);
+        await m.addColumn(moneyBudgets, moneyBudgets.currencyCode);
+        await m.addColumn(savingsGoals, savingsGoals.currencyCode);
+        await customStatement(
+          "UPDATE money_transactions SET currency_code = 'PKR' WHERE currency_code IS NULL",
+        );
+        await customStatement(
+          "UPDATE money_budgets SET currency_code = 'PKR' WHERE currency_code IS NULL",
+        );
+        await customStatement(
+          "UPDATE savings_goals SET currency_code = 'PKR' WHERE currency_code IS NULL",
         );
       }
     },

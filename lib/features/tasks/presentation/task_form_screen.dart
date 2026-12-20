@@ -12,20 +12,23 @@ import '../../../core/domain/exceptions.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/utils/date_labels.dart';
+import '../../../core/utils/notification_log.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../../reminders/application/reminder_providers.dart';
-import '../../reminders/data/local_notification_service.dart';
 import '../application/task_form_controller.dart';
+import '../application/tasks_providers.dart';
 import '../domain/task_item.dart';
 
 /// Full-screen task editor.
 class TaskFormScreen extends ConsumerStatefulWidget {
   /// Creates a new task form or loads [taskId] for editing.
-  const TaskFormScreen({super.key, this.taskId});
+  const TaskFormScreen({super.key, this.taskId, this.initialDueDate});
 
   /// ID of the task being edited.
   final String? taskId;
+  final CalendarDate? initialDueDate;
   @override
   ConsumerState<TaskFormScreen> createState() => _TaskFormScreenState();
 }
@@ -35,6 +38,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   late final TextEditingController _title;
   late final TextEditingController _notes;
   CalendarDate? _due;
+  int? _plannedStartMinutes;
+  int? _plannedDurationMinutes;
   Priority _priority = Priority.none;
   String? _category;
   String? _error;
@@ -44,11 +49,25 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   TaskItem? _item;
   bool _reminderEnabled = false;
   DateTime? _reminderAt;
+
+  String _formatMinutes(int minutes) {
+    final hour = minutes ~/ 60;
+    final minute = minutes % 60;
+    final suffix = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour == 0
+        ? 12
+        : hour > 12
+        ? hour - 12
+        : hour;
+    return '$displayHour:${minute.toString().padLeft(2, '0')} $suffix';
+  }
+
   @override
   void initState() {
     super.initState();
     _title = TextEditingController()..addListener(_markDirty);
     _notes = TextEditingController()..addListener(_markDirty);
+    _due = widget.initialDueDate;
     _loaded = widget.taskId == null;
     if (widget.taskId != null)
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
@@ -78,6 +97,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
               _title.text = item.commitment.title;
               _notes.text = item.commitment.notes ?? '';
               _due = item.commitment.dueDate;
+              _plannedStartMinutes = item.commitment.plannedStartMinutes;
+              _plannedDurationMinutes = item.commitment.plannedDurationMinutes;
               _priority = item.commitment.priority;
               _category = item.commitment.categoryId;
               _reminderEnabled = reminder?.enabled ?? false;
@@ -151,6 +172,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             dueDate: _due,
             priority: _priority,
             categoryId: _category,
+            plannedStartMinutes: _plannedStartMinutes,
+            plannedDurationMinutes: _plannedDurationMinutes,
           );
       try {
         final reminders = ref.read(reminderRepositoryProvider);
@@ -159,12 +182,15 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
         } else if (widget.taskId != null) {
           await reminders.disable(taskId);
         }
-      } on Exception {
+      } on Exception catch (error) {
+        NotificationLog.error('Task reminder scheduling failed: $error');
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Task saved, but its reminder could not be scheduled.',
+                error is ValidationException
+                    ? 'Task saved, but the reminder failed: ${error.message}'
+                    : 'Task saved, but its reminder could not be scheduled.',
               ),
             ),
           );
@@ -211,17 +237,27 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       ),
     );
     if (accepted != true || !mounted) return;
-    final granted = await ref
-        .read(localNotificationServiceProvider)
-        .requestPermission();
+    final notifications = ref.read(localNotificationServiceProvider);
+    bool granted;
+    try {
+      granted = await notifications.requestPermission();
+    } catch (error) {
+      NotificationLog.error('Task reminder permission request failed: $error');
+      granted = false;
+    }
     if (!granted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Notifications are off. You can still use Lockin without reminders.',
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Notifications are off, so this reminder cannot be delivered.',
+            ),
+            action: SnackBarAction(
+              label: 'Open settings',
+              onPressed: notifications.openNotificationSettings,
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
     final now = ref.read(clockProvider).now().toLocal();
@@ -283,6 +319,35 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     }
   }
 
+  Future<void> _archive() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Archive task?'),
+        content: const Text(
+          'The task will leave your active lists. Its history will remain saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Archive'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(taskRepositoryProvider).archive(widget.taskId!);
+      if (mounted) context.pop();
+    } on Exception {
+      if (mounted) setState(() => _error = 'Could not archive this task.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
@@ -311,7 +376,14 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.taskId == null ? 'New task' : 'Edit task'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LockinEyebrow('Mission control'),
+              Text(widget.taskId == null ? 'New task' : 'Edit task'),
+            ],
+          ),
           leading: IconButton(
             tooltip: 'Back',
             onPressed: () async {
@@ -323,6 +395,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             if (widget.taskId != null)
               PopupMenuButton<String>(
                 itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'archive',
+                    child: Text('Archive task'),
+                  ),
                   PopupMenuItem(
                     value: 'completion',
                     child: Text(
@@ -337,7 +413,9 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   ),
                 ],
                 onSelected: (value) async {
-                  if (value == 'delete')
+                  if (value == 'archive') {
+                    await _archive();
+                  } else if (value == 'delete')
                     await _delete();
                   else {
                     try {
@@ -453,6 +531,78 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                         _changeDue(CalendarDate.fromDateTime(picked));
                     },
                     child: const Text('Pick a date'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Time block (optional)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int?>(
+                      initialValue: _plannedStartMinutes,
+                      decoration: const InputDecoration(
+                        labelText: 'Start time',
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('No time'),
+                        ),
+                        for (
+                          var minutes = 6 * 60;
+                          minutes <= 23 * 60;
+                          minutes += 30
+                        )
+                          DropdownMenuItem<int?>(
+                            value: minutes,
+                            child: Text(_formatMinutes(minutes)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _plannedStartMinutes = value;
+                          if (value == null) _plannedDurationMinutes = null;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<int?>(
+                      initialValue: _plannedDurationMinutes,
+                      decoration: const InputDecoration(labelText: 'Duration'),
+                      items: const [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('No duration'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 30,
+                          child: Text('30 min'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 60,
+                          child: Text('1 hour'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 90,
+                          child: Text('1 hr 30 min'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 120,
+                          child: Text('2 hours'),
+                        ),
+                      ],
+                      onChanged: _plannedStartMinutes == null
+                          ? null
+                          : (value) =>
+                                setState(() => _plannedDurationMinutes = value),
+                    ),
                   ),
                 ],
               ),

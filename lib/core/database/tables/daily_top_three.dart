@@ -11,7 +11,8 @@ class DailyTopThree extends Table {
   String get tableName => 'daily_top_three';
   TextColumn get id => text()();
   TextColumn get date => text()();
-  TextColumn get commitmentId => text().references(Commitments, #id, onDelete: KeyAction.cascade)();
+  TextColumn get commitmentId =>
+      text().references(Commitments, #id, onDelete: KeyAction.cascade)();
   IntColumn get position => integer()();
   @override
   Set<Column<Object>> get primaryKey => {id};

@@ -28,7 +28,11 @@ class FocusTaskSelector extends ConsumerWidget {
       .watch(allActiveTaskItemsProvider)
       .when(
         loading: () => const LinearProgressIndicator(),
-        error: (_, _) => const Text('Tasks could not be loaded.'),
+        error: (_, _) => TextButton.icon(
+          onPressed: () => ref.invalidate(allActiveTaskItemsProvider),
+          icon: const Icon(Icons.refresh),
+          label: const Text('Tasks could not be loaded. Retry'),
+        ),
         data: (items) {
           final open = items.where((item) => !item.isCompleted).toList();
           final currentId = open.any((item) => item.commitment.id == selectedId)

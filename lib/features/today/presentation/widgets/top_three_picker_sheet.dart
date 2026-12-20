@@ -39,8 +39,14 @@ class TopThreePickerSheet extends ConsumerWidget {
                 .when(
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
-                  error: (_, _) =>
-                      const Center(child: Text('Tasks are unavailable.')),
+                  error: (_, _) => Center(
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          ref.invalidate(allActiveTaskItemsProvider),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Tasks are unavailable. Retry'),
+                    ),
+                  ),
                   data: (items) {
                     final choices = items.where(
                       (item) => !selectedIds.contains(item.commitment.id),
@@ -70,7 +76,9 @@ class TopThreePickerSheet extends ConsumerWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Could not add this task to the Top 3.'),
+                                      content: Text(
+                                        'Could not add this task to the Top 3.',
+                                      ),
                                     ),
                                   );
                                 }

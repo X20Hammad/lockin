@@ -8,14 +8,17 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/domain/calendar_date.dart';
 import '../../../core/providers/clock_provider.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../habits/application/habit_streak_controller.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../habits/presentation/widgets/habit_completion_button.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../../tasks/domain/task_item.dart';
+import '../../gamification/data/gamification_service.dart';
 import '../application/today_providers.dart';
 import '../domain/daily_top_three_item.dart';
 import 'widgets/top_three_picker_sheet.dart';
+import '../../../core/widgets/lockin_motion.dart';
 
 /// Main date-aware Lockin dashboard.
 class TodayScreen extends ConsumerWidget {
@@ -30,6 +33,7 @@ class TodayScreen extends ConsumerWidget {
     final habits = ref.watch(habitsDueTodayProvider);
     final topThree = ref.watch(dailyTopThreeProvider);
     final allTasks = ref.watch(allActiveTaskItemsProvider);
+    final gamification = ref.watch(gamificationSnapshotProvider);
     final hour = ref.watch(clockProvider).now().toLocal().hour;
     final greeting = hour < 12
         ? 'Good morning'
@@ -61,29 +65,103 @@ class TodayScreen extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    greeting,
-                    style: Theme.of(context).textTheme.headlineSmall,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: LockinPanel(
+                accent: true,
+                padding: const EdgeInsets.all(AppConstants.spacing20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const LockinEyebrow('Command center  /  Today'),
+                    const SizedBox(height: AppConstants.spacing8),
+                    Text(
+                      greeting,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: AppConstants.spacing4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: AppConstants.iconSmall,
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                        const SizedBox(width: AppConstants.spacing8),
+                        Text(
+                          today.format(),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppConstants.spacing8),
+                    Text(
+                      'A steady day starts with one clear next step.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            gamification.when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+              data: (snapshot) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: LockinPanel(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.bolt,
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                      const SizedBox(width: AppConstants.spacing12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Level ${snapshot.level.level}',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: AppConstants.spacing4),
+                            TweenAnimationBuilder<double>(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : AppConstants.durationMedium,
+                              tween: Tween(
+                                begin: 0,
+                                end: snapshot.level.progress,
+                              ),
+                              builder: (context, value, _) =>
+                                  LinearProgressIndicator(value: value),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.spacing12),
+                      Text('${snapshot.level.totalXp} XP'),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    today.format(),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'A steady day starts with one clear next step.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
+                ),
               ),
             ),
             progress.when(
-              loading: () => const LinearProgressIndicator(),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppConstants.spacing16,
+                  vertical: AppConstants.spacing8,
+                ),
+                child: LockinPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LockinSkeleton(height: 18, width: 160),
+                      SizedBox(height: AppConstants.spacing12),
+                      LockinSkeleton(height: 8),
+                    ],
+                  ),
+                ),
+              ),
               error: (error, _) => _Retry(
                 onRetry: () {
                   ref.invalidate(todayProgressProvider);
@@ -162,8 +240,14 @@ class TodayScreen extends ConsumerWidget {
                                         .removeTask(today, item.commitmentId);
                                   } on Exception {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Could not remove this Top 3 task.')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Could not remove this Top 3 task.',
+                                          ),
+                                        ),
                                       );
                                     }
                                   }
@@ -175,9 +259,14 @@ class TodayScreen extends ConsumerWidget {
                                         .setCompleted(item.commitmentId, done);
                                   } on Exception {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Could not update this task.')),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Could not update this task.',
+                                              ),
+                                            ),
+                                          );
                                     }
                                   }
                                 },
@@ -248,19 +337,29 @@ class TodayScreen extends ConsumerWidget {
                                   HabitCompletionButton(
                                     count: item.countOn(today),
                                     target: item.commitment.targetCount,
-                                  onChanged: (count) async {
-                                    try {
-                                      await ref
-                                          .read(habitStreakControllerProvider)
-                                          .setCount(item.commitment.id, today, count);
-                                    } on Exception {
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Could not update this habit.')),
-                                        );
+                                    onChanged: (count) async {
+                                      try {
+                                        await ref
+                                            .read(habitStreakControllerProvider)
+                                            .setCount(
+                                              item.commitment.id,
+                                              today,
+                                              count,
+                                            );
+                                      } on Exception {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Could not update this habit.',
+                                              ),
+                                            ),
+                                          );
+                                        }
                                       }
-                                    }
-                                  },
+                                    },
                                   ),
                                 ],
                               ),
@@ -308,11 +407,18 @@ class TodayScreen extends ConsumerWidget {
                             try {
                               await ref
                                   .read(taskRepositoryProvider)
-                                  .setCompleted(item.commitment.id, !item.isCompleted);
+                                  .setCompleted(
+                                    item.commitment.id,
+                                    !item.isCompleted,
+                                  );
                             } on Exception {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Could not update this task.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Could not update this task.',
+                                    ),
+                                  ),
                                 );
                               }
                             }
@@ -328,11 +434,18 @@ class TodayScreen extends ConsumerWidget {
                             try {
                               await ref
                                   .read(taskRepositoryProvider)
-                                  .setCompleted(item.commitment.id, !item.isCompleted);
+                                  .setCompleted(
+                                    item.commitment.id,
+                                    !item.isCompleted,
+                                  );
                             } on Exception {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Could not update this task.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Could not update this task.',
+                                    ),
+                                  ),
                                 );
                               }
                             }
@@ -379,29 +492,60 @@ class _ProgressCard extends StatelessWidget {
   const _ProgressCard({required this.progress});
   final TodayProgress progress;
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.symmetric(horizontal: 16),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing16),
+    child: LockinPanel(
+      accent: true,
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Daily progress',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Text('${(progress.ratio * 100).round()}%'),
-            ],
+          SizedBox.square(
+            dimension: 64,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: progress.ratio),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 650),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => CircularProgressIndicator(
+                    value: value,
+                    strokeWidth: 5,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHigh,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                ),
+                Text(
+                  '${(progress.ratio * 100).round()}%',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          LinearProgressIndicator(value: progress.ratio),
-          const SizedBox(height: 8),
-          Text(
-            'Tasks ${progress.tasksDone}/${progress.tasksTotal}  ·  Habits ${progress.habitsDone}/${progress.habitsTotal}',
-            style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(width: AppConstants.spacing16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const LockinEyebrow('Daily progress'),
+                const SizedBox(height: AppConstants.spacing4),
+                Text(
+                  progress.tasksTotal + progress.habitsTotal == 0
+                      ? 'No commitments scheduled'
+                      : '${progress.tasksDone + progress.habitsDone} of ${progress.tasksTotal + progress.habitsTotal} commitments complete',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppConstants.spacing4),
+                Text(
+                  'Tasks ${progress.tasksDone}/${progress.tasksTotal}  ·  Habits ${progress.habitsDone}/${progress.habitsTotal}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -415,18 +559,8 @@ class _SectionHeader extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 24, 12, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-        ),
-        if (action != null)
-          TextButton(onPressed: onAction, child: Text(action!)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      LockinSectionHeading(title: title, action: action, onAction: onAction);
 }
 
 class _TopThreeRow extends StatelessWidget {
@@ -450,11 +584,34 @@ class _TopThreeRow extends StatelessWidget {
     child: Row(
       children: [
         SizedBox(
-          width: 48,
+          width: 44,
           child: Center(
-            child: Text(
-              '${selection.position}',
-              style: Theme.of(context).textTheme.titleLarge,
+            child: Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Theme.of(context).colorScheme.primaryContainer,
+                    Theme.of(context).colorScheme.surfaceContainerHigh,
+                  ],
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.25),
+                ),
+              ),
+              child: Text(
+                '${selection.position}',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ),

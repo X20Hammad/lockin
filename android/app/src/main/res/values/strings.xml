@@ -1,0 +1,5 @@
+<!-- User-visible AccessibilityService name and system Settings description. -->
+<resources>
+    <string name="focus_blocking_service_name">Lockin Focus app blocking</string>
+    <string name="focus_blocking_service_description">Lockin checks foreground app package names only to block apps you selected during an active Focus session. It does not read screen content.</string>
+</resources>

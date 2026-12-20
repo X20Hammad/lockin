@@ -21,6 +21,8 @@ final class CommitmentMapper {
     priority: row.priority,
     status: row.status,
     dueDate: row.dueDate == null ? null : CalendarDate.parse(row.dueDate!),
+    plannedStartMinutes: row.plannedStartMinutes,
+    plannedDurationMinutes: row.plannedDurationMinutes,
     startDate: CalendarDate.parse(row.startDate),
     endDate: row.endDate == null ? null : CalendarDate.parse(row.endDate!),
     recurrence: switch (row.recurrenceType) {
@@ -53,6 +55,8 @@ final class CommitmentMapper {
         priority: Value(value.priority),
         status: Value(value.status),
         dueDate: Value(value.dueDate?.format()),
+        plannedStartMinutes: Value(value.plannedStartMinutes),
+        plannedDurationMinutes: Value(value.plannedDurationMinutes),
         startDate: value.startDate.format(),
         endDate: Value(value.endDate?.format()),
         recurrenceType: Value(value.recurrence.type),

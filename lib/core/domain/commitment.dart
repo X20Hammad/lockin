@@ -17,6 +17,8 @@ final class Commitment {
     this.priority = Priority.none,
     this.status = CommitmentStatus.active,
     this.dueDate,
+    this.plannedStartMinutes,
+    this.plannedDurationMinutes,
     required this.startDate,
     this.endDate,
     required this.recurrence,
@@ -51,6 +53,12 @@ final class Commitment {
 
   /// Optional one-off task due day.
   final CalendarDate? dueDate;
+
+  /// Optional scheduled start in minutes from midnight.
+  final int? plannedStartMinutes;
+
+  /// Optional planned duration in minutes.
+  final int? plannedDurationMinutes;
 
   /// First applicable day.
   final CalendarDate startDate;
@@ -103,6 +111,10 @@ final class Commitment {
     CommitmentStatus? status,
     CalendarDate? dueDate,
     bool clearDueDate = false,
+    int? plannedStartMinutes,
+    bool clearPlannedStart = false,
+    int? plannedDurationMinutes,
+    bool clearPlannedDuration = false,
     CalendarDate? startDate,
     CalendarDate? endDate,
     bool clearEndDate = false,
@@ -120,6 +132,12 @@ final class Commitment {
     priority: priority ?? this.priority,
     status: status ?? this.status,
     dueDate: clearDueDate ? null : dueDate ?? this.dueDate,
+    plannedStartMinutes: clearPlannedStart
+        ? null
+        : plannedStartMinutes ?? this.plannedStartMinutes,
+    plannedDurationMinutes: clearPlannedDuration
+        ? null
+        : plannedDurationMinutes ?? this.plannedDurationMinutes,
     startDate: startDate ?? this.startDate,
     endDate: clearEndDate ? null : endDate ?? this.endDate,
     recurrence: recurrence ?? this.recurrence,

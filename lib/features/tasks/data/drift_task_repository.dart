@@ -14,8 +14,10 @@ import '../../../core/domain/commitment.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/domain/recurrence.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../../core/data/repositories/drift_completion_repository.dart';
 import '../../reminders/domain/reminder_repository.dart';
+import '../../gamification/data/gamification_service.dart';
 import '../domain/task_item.dart';
 import '../domain/task_query.dart';
 import '../domain/task_repository.dart';
@@ -23,7 +25,12 @@ import '../domain/task_repository.dart';
 /// SQLite implementation of [TaskRepository].
 final class DriftTaskRepository implements TaskRepository {
   /// Creates a repository over [database] and [clock].
-  DriftTaskRepository(this.database, this.clock, {this.reminders});
+  DriftTaskRepository(
+    this.database,
+    this.clock, {
+    this.reminders,
+    this.gamification,
+  });
 
   /// Database used for task reads and writes.
   final AppDatabase database;
@@ -33,6 +40,7 @@ final class DriftTaskRepository implements TaskRepository {
 
   /// Reminder scheduler used to cancel and refresh task notifications.
   final ReminderRepository? reminders;
+  final GamificationService? gamification;
   static const _uuid = Uuid();
 
   Stream<List<TaskItem>> _watch({
@@ -185,6 +193,8 @@ final class DriftTaskRepository implements TaskRepository {
     CalendarDate? dueDate,
     Priority priority = Priority.none,
     String? categoryId,
+    int? plannedStartMinutes,
+    int? plannedDurationMinutes,
   }) async {
     final cleanedTitle = title.trim();
     if (cleanedTitle.isEmpty || cleanedTitle.length > 120)
@@ -201,6 +211,8 @@ final class DriftTaskRepository implements TaskRepository {
       categoryId: categoryId,
       priority: priority,
       dueDate: dueDate,
+      plannedStartMinutes: plannedStartMinutes,
+      plannedDurationMinutes: plannedDurationMinutes,
       startDate: CalendarDate.today(clock),
       recurrence: Recurrence.none(),
       createdAt: now,
@@ -257,8 +269,11 @@ final class DriftTaskRepository implements TaskRepository {
       } else {
         await reminders?.refreshForCommitment(value.id);
       }
-    } catch (_) {
-      /* A task update must remain saved if OS scheduling fails. */
+    } catch (error) {
+      // A task update must remain saved if OS scheduling fails.
+      NotificationLog.error(
+        'Reminder update for task ${value.id} failed: $error',
+      );
     }
     return value;
   }
@@ -282,12 +297,48 @@ final class DriftTaskRepository implements TaskRepository {
           date: CalendarDate.today(clock),
         );
     });
+    if (completed) {
+      await gamification?.awardTask(taskId);
+    } else {
+      await gamification?.removeTaskReward(taskId);
+    }
     try {
       // Keep the saved reminder enabled; refresh suppresses completed tasks and
       // will schedule it again if the task is reopened.
       await reminders?.refreshForCommitment(taskId);
-    } catch (_) {
-      /* Keep completion available when OS scheduling is unavailable. */
+    } catch (error) {
+      // Keep completion available when OS scheduling is unavailable.
+      NotificationLog.error('Reminder refresh after completion failed: $error');
+    }
+  }
+
+  @override
+  Future<void> archive(String taskId) async {
+    await database.transaction(() async {
+      final changed =
+          await (database.update(database.commitments)..where(
+                (row) =>
+                    row.id.equals(taskId) &
+                    row.type.equals(CommitmentType.task.name),
+              ))
+              .write(
+                CommitmentsCompanion(
+                  status: const Value(CommitmentStatus.archived),
+                  updatedAt: Value(clock.now().toUtc()),
+                ),
+              );
+      if (changed == 0) throw const NotFoundException('Task not found.');
+      await (database.delete(
+        database.dailyTopThree,
+      )..where((row) => row.commitmentId.equals(taskId))).go();
+    });
+    try {
+      await reminders?.disable(taskId);
+    } catch (error) {
+      // Archived tasks are excluded when reminder schedules are restored.
+      NotificationLog.error(
+        'Disabling reminder for archived task failed: $error',
+      );
     }
   }
 
@@ -295,8 +346,11 @@ final class DriftTaskRepository implements TaskRepository {
   Future<void> delete(String taskId) async {
     try {
       await reminders?.remove(taskId);
-    } catch (_) {
-      /* The database cascade still removes reminder settings. */
+    } catch (error) {
+      // The database cascade still removes reminder settings.
+      NotificationLog.error(
+        'Removing reminder for deleted task failed: $error',
+      );
     }
     final count =
         await (database.delete(database.commitments)..where(

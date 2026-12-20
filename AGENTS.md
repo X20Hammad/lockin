@@ -19,7 +19,7 @@ Planned features, built across modules: tasks, habits with streaks and a grace d
 - IDs are text UUIDs. Enums are stored as text. Never rename or remove an enum value without a migration.
 - Never call DateTime.now() in data or domain code; use the Clock abstraction.
 
-## Project structure (after Modules 1–10)
+## Project structure (after Modules 1 through 11)
 ```
 lib/
   main.dart                 loads SharedPreferences, runs app in ProviderScope with override
@@ -100,6 +100,8 @@ Focus sessions preserve a task-title snapshot so their history stays descriptive
 
 Settings currently has one working feature: a System/Light/Dark theme selector, persisted through shared_preferences and loaded before the first frame (no theme flash), plus an About tile.
 
+The shared Material 3 theme defines a midnight navy/deep blue dark palette and an icy blue light palette with electric blue primary and cyan secondary accents. Reusable Lockin panels and section headings establish hierarchy across screens. The five-tab shell uses an animated blue-cyan selection surface; focus progress is animated from the persisted timestamp-derived timer state. Short transitions honor reduced-motion preferences.
+
 Feature folders follow `data/`, `domain/`, `presentation/` (plus `application/` where needed). Shared cross-feature code lives in `lib/core`.
 
 ## Code rules
@@ -131,5 +133,18 @@ Feature folders follow `data/`, `domain/`, `presentation/` (plus `application/` 
 | 8 | Stats and heatmap | Done |
 | 9 | Weekly review | Done |
 | 10 | Polish and release prep | Done |
+| 11 | UI/UX redesign | Done |
+| 12 | Functionality audit and bug fixes | Done |
+| 13 | Notification audit and repair | Done |
+| 15 | Android app selection and Focus blocking | Implemented; physical-device validation pending |
 
-Overall project status: Modules 1–10 are implemented and ready for owner testing. Android release signing and device-level validation remain before any store submission.
+Module 12 decisions: archiving a task removes its active Daily Top 3 selections and disables its reminder while retaining task and completion history. Weekly habit consistency credits at most the configured times-per-week quota, while raw completed habit days remain available in totals and activity history. Scheduled reminders are explicitly unsupported on web; Android and iOS scheduling remains enabled.
+
+Module 13 decisions (notification audit): the primary delivery blocker was a type mismatch introduced with the enum-backed schema — reminder scheduling compared the generated `CommitmentRow.type`/`recurrenceType` enum fields against stored text (`CommitmentType.task.name`, `'daily'`), which is always false, so no task or habit reminder ever reached the plugin; those comparisons now use enum constants (the same defect in Daily Top 3 normalization was fixed alongside it). Reminders keep using inexact allow-while-idle alarms, so no exact-alarm permission is needed on Android 14+; the lock-in reminder channel stays at default importance with sound and vibration enabled and public lock-screen visibility (channel importance cannot be raised after first creation). Internal diagnostics go through NotificationLog and appear in logcat under `lockin/notifications`. A denied notification permission surfaces a SnackBar with an "Open settings" action wherever a reminder is enabled, plus a one-time startup notice when reminders exist while notifications are blocked. The pending-schedule cap rose from 60 to 300 and now raises a user-facing ValidationException instead of an uncaught StateError. Restoration refreshes enabled reminders first, then sweeps stale schedules instead of cancelling everything up front. If the IANA timezone lookup fails, scheduling falls back to the device's current UTC offset rather than plain UTC. Physical-device delivery (TECNO KM6) remains to be verified by the owner.
+
+Overall project status: Modules 1 through 13 and 15 are implemented. Module 15 physical-device testing, Android release signing, and Play Console declaration remain before store submission.
+
+The Module 11 visual system was subsequently refined into Lockin's blue/cyan command-center identity without adding routes, features, dependencies, or database changes.
+
+Module 15 decisions: Android app discovery uses launcher, home, dialer, emergency, Settings, and Accessibility-service intent queries; no broad package visibility permission is requested. Lockin excludes itself, home/Settings/phone/emergency/system UI packages, and apps exposing Accessibility services. The manually enabled AccessibilityService listens only for foreground window/package changes, with window-content retrieval disabled; a native accessibility overlay blocks selected packages only while the persisted timer is running. Pausing opens selected apps. Native overlay early-end immediately disables blocking and leaves a pending request for Flutter to finish the existing Drift session when Lockin returns to the foreground. iOS remains unsupported. Lockin does not claim to be an accessibility tool; Play Console declaration, accurate disclosure, and demonstration video are required before Google Play release. Physical-device enforcement and background-activity behavior remain to be verified.
+

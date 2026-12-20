@@ -8,6 +8,7 @@ import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../domain/task_item.dart';
 import 'tasks_providers.dart';
+import '../../gamification/data/gamification_service.dart';
 
 /// Task form state and persistence actions.
 final taskFormControllerProvider =
@@ -39,6 +40,8 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
     CalendarDate? dueDate,
     required Priority priority,
     String? categoryId,
+    int? plannedStartMinutes,
+    int? plannedDurationMinutes,
   }) async {
     final clean = title.trim();
     if (clean.isEmpty || clean.length > 120)
@@ -56,6 +59,8 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
           dueDate: dueDate,
           priority: priority,
           categoryId: categoryId,
+          plannedStartMinutes: plannedStartMinutes,
+          plannedDurationMinutes: plannedDurationMinutes,
         );
         savedId = created.id;
         return repository.getById(created.id);
@@ -72,6 +77,10 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
         priority: priority,
         categoryId: categoryId,
         clearCategoryId: categoryId == null,
+        plannedStartMinutes: plannedStartMinutes,
+        clearPlannedStart: plannedStartMinutes == null,
+        plannedDurationMinutes: plannedDurationMinutes,
+        clearPlannedDuration: plannedDurationMinutes == null,
       );
       await repository.update(updated);
       savedId = id;
@@ -82,8 +91,10 @@ class TaskFormController extends AsyncNotifier<TaskItem?> {
   }
 
   /// Changes the completion state for [id].
-  Future<void> setCompleted(String id, bool completed) async =>
-      ref.read(taskRepositoryProvider).setCompleted(id, completed);
+  Future<void> setCompleted(String id, bool completed) async => ref
+      .read(taskRepositoryProvider)
+      .setCompleted(id, completed)
+      .then((_) => ref.invalidate(gamificationSnapshotProvider));
 
   /// Deletes the specified task.
   Future<void> delete(String id) async =>

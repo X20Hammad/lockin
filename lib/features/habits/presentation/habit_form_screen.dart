@@ -10,9 +10,10 @@ import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/domain/recurrence.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../reminders/application/reminder_providers.dart';
-import '../../reminders/data/local_notification_service.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../application/habit_form_controller.dart';
 import '../application/habits_providers.dart';
@@ -95,11 +96,12 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         _type = item.commitment.recurrence.type;
         _weekdays = {...item.commitment.recurrence.daysOfWeek};
         _reminderEnabled = reminder?.enabled ?? false;
-        if (reminder?.hour != null && reminder?.minute != null)
+        if (reminder?.hour != null && reminder?.minute != null) {
           _reminderTime = TimeOfDay(
             hour: reminder!.hour!,
             minute: reminder.minute!,
           );
+        }
         _loading = false;
         _dirty = false;
       });
@@ -190,15 +192,19 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         } else if (_item != null) {
           await reminders.disable(habitId);
         }
-      } on Exception {
-        if (mounted)
+      } on Exception catch (error) {
+        NotificationLog.error('Habit reminder scheduling failed: $error');
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Habit saved, but its reminder could not be scheduled.',
+                error is ValidationException
+                    ? 'Habit saved, but the reminder failed: ${error.message}'
+                    : 'Habit saved, but its reminder could not be scheduled.',
               ),
             ),
           );
+        }
       }
       if (mounted) context.pop();
     } on ValidationException catch (error) {
@@ -241,17 +247,28 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       ),
     );
     if (accepted != true || !mounted) return;
-    final granted = await ref
-        .read(localNotificationServiceProvider)
-        .requestPermission();
+    final notifications = ref.read(localNotificationServiceProvider);
+    bool granted;
+    try {
+      granted = await notifications.requestPermission();
+    } catch (error) {
+      NotificationLog.error('Habit reminder permission request failed: $error');
+      granted = false;
+    }
     if (!granted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Notifications are off. You can still use Lockin without reminders.',
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Notifications are off, so this reminder cannot be delivered.',
+            ),
+            action: SnackBarAction(
+              label: 'Open settings',
+              onPressed: notifications.openNotificationSettings,
+            ),
           ),
-        ),
-      );
+        );
+      }
       return;
     }
     setState(() {
@@ -320,9 +337,11 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         if (mounted) context.pop();
       } on Exception {
         if (mounted) {
-          setState(() => _error = archive
-              ? 'Could not archive this habit.'
-              : 'Could not delete this habit.');
+          setState(
+            () => _error = archive
+                ? 'Could not archive this habit.'
+                : 'Could not delete this habit.',
+          );
         }
       }
     }
@@ -336,7 +355,10 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    if (widget.habitId != null && !_loading && _item == null && _error != null) {
+    if (widget.habitId != null &&
+        !_loading &&
+        _item == null &&
+        _error != null) {
       return Scaffold(
         appBar: AppBar(),
         body: EmptyState(
@@ -373,7 +395,14 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.habitId == null ? 'New habit' : 'Habit details'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LockinEyebrow('Consistency system'),
+              Text(widget.habitId == null ? 'New habit' : 'Habit details'),
+            ],
+          ),
           leading: IconButton(
             tooltip: 'Back',
             onPressed: _confirmDiscard,
@@ -580,11 +609,12 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                             context: context,
                             initialTime: _reminderTime,
                           );
-                          if (time != null)
+                          if (time != null) {
                             setState(() {
                               _reminderTime = time;
                               _dirty = true;
                             });
+                          }
                         },
                         icon: const Icon(Icons.schedule),
                         label: const Text('Change reminder time'),

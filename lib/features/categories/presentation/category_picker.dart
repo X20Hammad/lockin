@@ -35,7 +35,11 @@ class CategoryPicker extends ConsumerWidget {
       .watch(categoriesProvider)
       .when(
         loading: () => const LinearProgressIndicator(),
-        error: (_, _) => const Text('Categories are unavailable.'),
+        error: (_, _) => TextButton.icon(
+          onPressed: () => ref.invalidate(categoriesProvider),
+          icon: const Icon(Icons.refresh),
+          label: const Text('Categories are unavailable. Retry'),
+        ),
         data: (categories) => Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -94,7 +98,9 @@ class CategoryPicker extends ConsumerWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Could not delete this category.'),
+                                      content: Text(
+                                        'Could not delete this category.',
+                                      ),
                                     ),
                                   );
                                 }

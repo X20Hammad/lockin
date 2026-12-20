@@ -10,6 +10,9 @@ import '../../../core/domain/exceptions.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/widgets/lockin_components.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../../categories/application/categories_providers.dart';
 import '../application/tasks_providers.dart';
 import '../domain/task_grouping.dart';
@@ -33,7 +36,11 @@ class TasksScreen extends ConsumerWidget {
         query.sort == TaskSort.dueDate;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tasks'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [LockinEyebrow('Mission control'), Text('Tasks')],
+        ),
         actions: [
           PopupMenuButton<TaskSort>(
             tooltip: 'Sort tasks',
@@ -104,7 +111,23 @@ class TasksScreen extends ConsumerWidget {
           ),
           Expanded(
             child: tasks.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => ListView(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(AppConstants.spacing16),
+                    child: LockinPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LockinSkeleton(height: 18, width: 180),
+                          SizedBox(height: AppConstants.spacing12),
+                          LockinSkeleton(height: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               error: (error, _) => EmptyState(
                 icon: Icons.error_outline,
                 title: 'Tasks could not load',
@@ -175,62 +198,76 @@ class TasksScreen extends ConsumerWidget {
     );
   }
 
-  Widget _tile(BuildContext context, WidgetRef ref, item, today) =>
-      AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        child: TaskTile(
-          key: ValueKey('${item.commitment.id}-${item.isCompleted}'),
-          item: item,
-          today: today,
-          onToggle: (value) async {
-            try {
-              await ref
-                  .read(taskRepositoryProvider)
-                  .setCompleted(item.commitment.id, value);
-            } on Exception {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not update this task.')),
-                );
-              }
-            }
-          },
-          onOpen: () =>
-              context.push(RoutePaths.taskEditPath(item.commitment.id)),
-          onFocus: () =>
-              context.push(RoutePaths.focusForTask(item.commitment.id)),
-          onDelete: () async {
-            final yes = await showDialog<bool>(
-              context: context,
-              builder: (dialog) => AlertDialog(
-                title: Text('Delete ${item.commitment.title}?'),
-                content: const Text(
-                  'This task and its completion history will be deleted.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('Delete'),
-                  ),
-                ],
-              ),
+  Widget _tile(
+    BuildContext context,
+    WidgetRef ref,
+    item,
+    today,
+  ) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180),
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.015, 0),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
+      ),
+    ),
+    child: TaskTile(
+      key: ValueKey('${item.commitment.id}-${item.isCompleted}'),
+      item: item,
+      today: today,
+      onToggle: (value) async {
+        try {
+          await ref
+              .read(taskRepositoryProvider)
+              .setCompleted(item.commitment.id, value);
+        } on Exception {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not update this task.')),
             );
-            if (yes == true) {
-              try {
-                await ref.read(taskRepositoryProvider).delete(item.commitment.id);
-              } on Exception {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not delete this task.')),
-                  );
-                }
-              }
+          }
+        }
+      },
+      onOpen: () => context.push(RoutePaths.taskEditPath(item.commitment.id)),
+      onFocus: () => context.push(RoutePaths.focusForTask(item.commitment.id)),
+      onDelete: () async {
+        final yes = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text('Delete ${item.commitment.title}?'),
+            content: const Text(
+              'This task and its completion history will be deleted.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        );
+        if (yes == true) {
+          try {
+            await ref.read(taskRepositoryProvider).delete(item.commitment.id);
+          } on Exception {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Could not delete this task.')),
+              );
             }
-          },
-        ),
-      );
+          }
+        }
+      },
+    ),
+  );
 }

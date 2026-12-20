@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "949131818060",
+    "project_id": "lockin-82fc0",
+    "storage_bucket": "lockin-82fc0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:949131818060:android:ee8c9d4c5e0e55a58470e9",
+        "android_client_info": {
+          "package_name": "com.lockin.lockin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPZSRjCvHGqZyVxO3xflZyvOzO7QeGCk0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

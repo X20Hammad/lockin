@@ -22,6 +22,9 @@ abstract interface class ReminderRepository {
   /// Rebuilds scheduled notifications after app start or timezone change.
   Future<void> restoreAll();
 
+  /// Whether at least one reminder is enabled and waiting to be delivered.
+  Future<bool> hasEnabledReminders();
+
   /// Recalculates a habit's rolling reminder window after completion changes.
   Future<void> refreshForCommitment(String commitmentId);
 }

@@ -24,6 +24,8 @@ abstract interface class TaskRepository {
     CalendarDate? dueDate,
     Priority priority = Priority.none,
     String? categoryId,
+    int? plannedStartMinutes,
+    int? plannedDurationMinutes,
   });
 
   /// Updates an existing task commitment.
@@ -31,6 +33,9 @@ abstract interface class TaskRepository {
 
   /// Marks a task complete or open.
   Future<void> setCompleted(String taskId, bool completed);
+
+  /// Archives a task while preserving its completion history.
+  Future<void> archive(String taskId);
 
   /// Deletes a task.
   Future<void> delete(String taskId);

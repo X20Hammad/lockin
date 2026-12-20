@@ -9,6 +9,8 @@ import '../../../../core/providers/today_provider.dart';
 import '../../application/habits_providers.dart';
 import '../../application/habit_streak_controller.dart';
 import '../../domain/habit_item.dart';
+import '../../../../core/application/interaction_preferences.dart';
+import '../../../../core/widgets/lockin_motion.dart';
 import 'habit_completion_button.dart';
 import 'habit_schedule_label.dart';
 import 'habit_streak_badge.dart';
@@ -27,6 +29,7 @@ class HabitTile extends ConsumerWidget {
       habitStreakProvider((id: item.commitment.id, today: today)),
     );
     final count = item.countOn(today);
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
     return Card(
       margin: const EdgeInsets.symmetric(
         horizontal: AppConstants.spacing16,
@@ -74,6 +77,10 @@ class HabitTile extends ConsumerWidget {
               count: count,
               target: item.commitment.targetCount,
               onChanged: (value) async {
+                lockinHaptic(
+                  enabled: haptics,
+                  success: value >= item.commitment.targetCount,
+                );
                 try {
                   await ref
                       .read(habitStreakControllerProvider)
@@ -81,7 +88,9 @@ class HabitTile extends ConsumerWidget {
                 } on Exception {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Could not update this habit.')),
+                      const SnackBar(
+                        content: Text('Could not update this habit.'),
+                      ),
                     );
                   }
                 }

@@ -51,24 +51,15 @@ void main() {
 
       await repository.setThemeMode(ThemeMode.light);
       expect(repository.getThemeMode(), ThemeMode.light);
-      expect(
-        preferences.getString(AppConstants.themeModeStorageKey),
-        'light',
-      );
+      expect(preferences.getString(AppConstants.themeModeStorageKey), 'light');
 
       await repository.setThemeMode(ThemeMode.dark);
       expect(repository.getThemeMode(), ThemeMode.dark);
-      expect(
-        preferences.getString(AppConstants.themeModeStorageKey),
-        'dark',
-      );
+      expect(preferences.getString(AppConstants.themeModeStorageKey), 'dark');
 
       await repository.setThemeMode(ThemeMode.system);
       expect(repository.getThemeMode(), ThemeMode.system);
-      expect(
-        preferences.getString(AppConstants.themeModeStorageKey),
-        'system',
-      );
+      expect(preferences.getString(AppConstants.themeModeStorageKey), 'system');
     });
   });
 }

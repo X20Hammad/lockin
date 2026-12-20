@@ -90,38 +90,43 @@ final class DriftDailyTopThreeRepository implements DailyTopThreeRepository {
   }
 
   Future<void> _normalizeForDate(CalendarDate date) async {
-    final query = database.select(database.dailyTopThree).join([
-      leftOuterJoin(
-        database.commitments,
-        database.commitments.id.equalsExp(
-          database.dailyTopThree.commitmentId,
-        ),
-      ),
-    ])..where(database.dailyTopThree.date.equals(date.format()))
-      ..orderBy([OrderingTerm.asc(database.dailyTopThree.position)]);
+    final query =
+        database.select(database.dailyTopThree).join([
+            leftOuterJoin(
+              database.commitments,
+              database.commitments.id.equalsExp(
+                database.dailyTopThree.commitmentId,
+              ),
+            ),
+          ])
+          ..where(database.dailyTopThree.date.equals(date.format()))
+          ..orderBy([OrderingTerm.asc(database.dailyTopThree.position)]);
     final rows = await query.get();
     final available = <DailyTopThreeRow>[];
     for (final result in rows) {
       final selection = result.readTable(database.dailyTopThree);
       final commitment = result.readTableOrNull(database.commitments);
       if (commitment == null ||
-          commitment.type != CommitmentType.task.name ||
-          commitment.status != CommitmentStatus.active.name) {
+          commitment.type != CommitmentType.task ||
+          commitment.status != CommitmentStatus.active) {
         continue;
       }
       available.add(selection);
     }
-    final needsNormalization = available.length != rows.length ||
+    final needsNormalization =
+        available.length != rows.length ||
         available.asMap().entries.any(
           (entry) => entry.value.position != entry.key + 1,
         );
     if (!needsNormalization) return;
-    await (database.delete(database.dailyTopThree)
-          ..where((row) => row.date.equals(date.format())))
-        .go();
+    await (database.delete(
+      database.dailyTopThree,
+    )..where((row) => row.date.equals(date.format()))).go();
     for (var index = 0; index < available.length; index++) {
       final item = available[index];
-      await database.into(database.dailyTopThree).insert(
+      await database
+          .into(database.dailyTopThree)
+          .insert(
             DailyTopThreeCompanion.insert(
               id: item.id,
               date: date.format(),

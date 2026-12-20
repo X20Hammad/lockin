@@ -23,6 +23,29 @@ abstract final class RouteNames {
 
   /// Full-screen focus session route.
   static const String focus = 'focus';
+
+  /// Android app-blocking settings and app selection.
+  static const String focusApps = 'focus-apps';
+
+  /// Authentication-ready account routes.
+  static const String login = 'login';
+  static const String signUp = 'sign-up';
+  static const String forgotPassword = 'forgot-password';
+  static const String emailVerification = 'email-verification';
+
+  /// Local profile and personalization route.
+  static const String profile = 'profile';
+
+  /// Smart calendar route.
+  static const String calendar = 'calendar';
+
+  /// Local accountability route.
+  static const String accountability = 'accountability';
+
+  /// Optional Study Hub and Money Manager routes.
+  static const String moreTools = 'more-tools';
+  static const String studyHub = 'study-hub';
+  static const String moneyManager = 'money-manager';
 }
 
 /// Static URL route paths.
@@ -61,6 +84,29 @@ abstract final class RoutePaths {
   /// Full-screen focus entry point.
   static const String focus = '/focus';
 
+  /// Android app-blocking settings and app selection.
+  static const String focusApps = '/focus/apps';
+
   /// Builds a focus route preselected for a task.
   static String focusForTask(String taskId) => '/focus?taskId=$taskId';
+
+  /// Authentication-ready account routes.
+  static const String login = '/login';
+  static const String signUp = '/sign-up';
+  static const String forgotPassword = '/forgot-password';
+  static const String emailVerification = '/email-verification';
+
+  /// Local profile and gamification route.
+  static const String profile = '/profile';
+
+  /// Smart calendar route.
+  static const String calendar = '/calendar';
+
+  /// Local accountability route.
+  static const String accountability = '/accountability';
+
+  /// Optional Study Hub and Money Manager routes.
+  static const String moreTools = '/more-tools';
+  static const String studyHub = '/study-hub';
+  static const String moneyManager = '/money-manager';
 }

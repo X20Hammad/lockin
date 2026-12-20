@@ -29,6 +29,16 @@ class Commitments extends Table {
   TextColumn get status =>
       textEnum<CommitmentStatus>().withDefault(const Constant('active'))();
   TextColumn get dueDate => text().nullable()();
+  IntColumn get plannedStartMinutes => integer().nullable().check(
+    const CustomExpression<bool>(
+      'planned_start_minutes IS NULL OR (planned_start_minutes >= 0 AND planned_start_minutes < 1440)',
+    ),
+  )();
+  IntColumn get plannedDurationMinutes => integer().nullable().check(
+    const CustomExpression<bool>(
+      'planned_duration_minutes IS NULL OR planned_duration_minutes > 0',
+    ),
+  )();
   TextColumn get startDate => text()();
   TextColumn get endDate => text().nullable()();
   TextColumn get recurrenceType =>

@@ -14,24 +14,36 @@ import '../domain/stats_period.dart';
 import '../domain/stats_snapshot.dart';
 
 /// Selected statistics period.
-final statsPeriodProvider = NotifierProvider<StatsPeriodNotifier, StatsPeriod>(StatsPeriodNotifier.new);
+final statsPeriodProvider = NotifierProvider<StatsPeriodNotifier, StatsPeriod>(
+  StatsPeriodNotifier.new,
+);
 
 /// Owns the selected statistics period.
 class StatsPeriodNotifier extends Notifier<StatsPeriod> {
   @override
   StatsPeriod build() => StatsPeriod.thisWeek;
+
   /// Changes the selected period.
   void select(StatsPeriod period) => state = period;
 }
 
 /// Active filter date range, ending at today.
-final statsDateRangeProvider = Provider<StatsDateRange>((ref) => statsDateRange(ref.watch(statsPeriodProvider), ref.watch(todayProvider)));
+final statsDateRangeProvider = Provider<StatsDateRange>(
+  (ref) =>
+      statsDateRange(ref.watch(statsPeriodProvider), ref.watch(todayProvider)),
+);
 
 /// Rolling 365 day start for streak and heatmap data.
-final statsHeatmapStartProvider = Provider((ref) => ref.watch(todayProvider).addDays(-364));
+final statsHeatmapStartProvider = Provider(
+  (ref) => ref.watch(todayProvider).addDays(-364),
+);
 
 /// All commitments, including archived history.
-final statsCommitmentsProvider = StreamProvider<List<Commitment>>((ref) => ref.watch(commitmentRepositoryProvider).watchAll(const CommitmentFilter(status: null, newestFirst: false)));
+final statsCommitmentsProvider = StreamProvider<List<Commitment>>(
+  (ref) => ref
+      .watch(commitmentRepositoryProvider)
+      .watchAll(const CommitmentFilter(status: null, newestFirst: false)),
+);
 
 /// Real completion records needed for the heatmap and selected-window statistics.
 final statsCompletionsProvider = StreamProvider<List<Completion>>((ref) {
@@ -47,16 +59,22 @@ final statsSnapshotProvider = Provider<AsyncValue<StatsSnapshot>>((ref) {
   final commitments = ref.watch(statsCommitmentsProvider);
   final completions = ref.watch(statsCompletionsProvider);
   final habits = ref.watch(activeHabitsProvider);
-  if (commitments.hasError) return AsyncValue.error(commitments.error!, commitments.stackTrace!);
-  if (completions.hasError) return AsyncValue.error(completions.error!, completions.stackTrace!);
-  if (habits.hasError) return AsyncValue.error(habits.error!, habits.stackTrace!);
-  if (!commitments.hasValue || !completions.hasValue || !habits.hasValue) return const AsyncValue.loading();
-  return AsyncValue.data(calculateStats(
-    commitments: commitments.value!,
-    completions: completions.value!,
-    activeHabits: habits.value!,
-    range: ref.watch(statsDateRangeProvider),
-    heatmapStart: ref.watch(statsHeatmapStartProvider),
-    today: ref.watch(todayProvider),
-  ));
+  if (commitments.hasError)
+    return AsyncValue.error(commitments.error!, commitments.stackTrace!);
+  if (completions.hasError)
+    return AsyncValue.error(completions.error!, completions.stackTrace!);
+  if (habits.hasError)
+    return AsyncValue.error(habits.error!, habits.stackTrace!);
+  if (!commitments.hasValue || !completions.hasValue || !habits.hasValue)
+    return const AsyncValue.loading();
+  return AsyncValue.data(
+    calculateStats(
+      commitments: commitments.value!,
+      completions: completions.value!,
+      activeHabits: habits.value!,
+      range: ref.watch(statsDateRangeProvider),
+      heatmapStart: ref.watch(statsHeatmapStartProvider),
+      today: ref.watch(todayProvider),
+    ),
+  );
 });

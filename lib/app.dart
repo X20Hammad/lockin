@@ -2,14 +2,16 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/widgets.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/notification_log.dart';
 import 'features/settings/application/theme_mode_controller.dart';
 import 'features/reminders/application/reminder_providers.dart';
 import 'features/focus/application/focus_providers.dart';
+import 'core/application/interaction_preferences.dart';
+import 'core/firebase/cloud_sync_service.dart';
 
 /// Root widget of the Lockin application.
 class LockinApp extends ConsumerStatefulWidget {
@@ -21,7 +23,9 @@ class LockinApp extends ConsumerStatefulWidget {
 
 class _LockinAppState extends ConsumerState<LockinApp>
     with WidgetsBindingObserver {
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   bool _restoring = false;
+  bool _permissionNoticeShown = false;
   @override
   void initState() {
     super.initState();
@@ -35,17 +39,44 @@ class _LockinAppState extends ConsumerState<LockinApp>
     try {
       try {
         await ref.read(reminderRepositoryProvider).restoreAll();
-      } catch (_) {
-        /* Local scheduling failures must not block app startup. */
+      } catch (error) {
+        NotificationLog.error('Reminder restoration failed: $error');
       }
       try {
         await ref.read(focusControllerProvider.notifier).restore();
-      } catch (_) {
-        /* Focus recovery remains independent of reminder recovery. */
+      } catch (error) {
+        NotificationLog.error('Focus restoration failed: $error');
       }
+      await _warnWhenNotificationsBlocked();
     } finally {
       _restoring = false;
     }
+  }
+
+  /// Surfaces a one-time route to system settings when reminders exist but
+  /// the OS no longer allows this app to post notifications.
+  Future<void> _warnWhenNotificationsBlocked() async {
+    if (_permissionNoticeShown) return;
+    final notifications = ref.read(localNotificationServiceProvider);
+    if (await notifications.areNotificationsEnabled()) return;
+    if (!await ref.read(reminderRepositoryProvider).hasEnabledReminders()) {
+      return;
+    }
+    _permissionNoticeShown = true;
+    NotificationLog.warn(
+      'Reminders are enabled but notifications are blocked by the system.',
+    );
+    _messengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: const Text(
+          'Notifications are turned off, so your reminders cannot appear.',
+        ),
+        action: SnackBarAction(
+          label: 'Open settings',
+          onPressed: notifications.openNotificationSettings,
+        ),
+      ),
+    );
   }
 
   @override
@@ -63,14 +94,24 @@ class _LockinAppState extends ConsumerState<LockinApp>
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
+    final interactions = ref.watch(interactionPreferencesProvider);
+    ref.watch(cloudSyncStatusProvider);
 
-    return MaterialApp.router(
-      title: AppConstants.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
-      routerConfig: router,
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations:
+            MediaQuery.disableAnimationsOf(context) ||
+            interactions.reduceMotion,
+      ),
+      child: MaterialApp.router(
+        title: AppConstants.appName,
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messengerKey,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        routerConfig: router,
+      ),
     );
   }
 }

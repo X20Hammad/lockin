@@ -16,7 +16,9 @@ import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/domain/recurrence.dart';
 import '../../../core/domain/repositories/completion_repository.dart';
+import '../../../core/utils/notification_log.dart';
 import '../../reminders/domain/reminder_repository.dart';
+import '../../gamification/data/gamification_service.dart';
 import '../domain/habit_item.dart';
 import '../domain/habit_query.dart';
 import '../domain/habit_repository.dart';
@@ -29,6 +31,7 @@ final class DriftHabitRepository implements HabitRepository {
     this.clock,
     this.completionRepository, {
     this.reminders,
+    this.gamification,
   });
 
   /// Shared application database.
@@ -42,6 +45,7 @@ final class DriftHabitRepository implements HabitRepository {
 
   /// Reminder scheduler for the habit lifecycle.
   final ReminderRepository? reminders;
+  final GamificationService? gamification;
   static const _uuid = Uuid();
 
   @override
@@ -217,8 +221,11 @@ final class DriftHabitRepository implements HabitRepository {
     if (changed == 0) throw const NotFoundException('Habit not found.');
     try {
       await reminders?.refreshForCommitment(value.id);
-    } catch (_) {
-      /* Scheduling errors must not reject a valid habit update. */
+    } catch (error) {
+      // Scheduling errors must not reject a valid habit update.
+      NotificationLog.error(
+        'Reminder update for habit ${value.id} failed: $error',
+      );
     }
     return value;
   }
@@ -240,8 +247,11 @@ final class DriftHabitRepository implements HabitRepository {
     if (changed == 0) throw const NotFoundException('Habit not found.');
     try {
       await reminders?.disable(id);
-    } catch (_) {
-      /* Archived habits are also filtered during schedule restoration. */
+    } catch (error) {
+      // Archived habits are also filtered during schedule restoration.
+      NotificationLog.error(
+        'Disabling reminder for archived habit failed: $error',
+      );
     }
   }
 
@@ -249,8 +259,11 @@ final class DriftHabitRepository implements HabitRepository {
   Future<void> delete(String id) async {
     try {
       await reminders?.remove(id);
-    } catch (_) {
-      /* The commitment cascade deletes the reminder row. */
+    } catch (error) {
+      // The commitment cascade deletes the reminder row.
+      NotificationLog.error(
+        'Removing reminder for deleted habit failed: $error',
+      );
     }
     final changed =
         await (database.delete(database.commitments)..where(
@@ -272,10 +285,14 @@ final class DriftHabitRepository implements HabitRepository {
     if (habit == null) throw const NotFoundException('Habit not found.');
     if (count <= 0) {
       await completionRepository.remove(habitId, date);
+      await gamification?.removeHabitReward(habitId, date);
       try {
         await reminders?.refreshForCommitment(habitId);
-      } catch (_) {
-        /* Keep completion controls available offline. */
+      } catch (error) {
+        // Keep completion controls available offline.
+        NotificationLog.error(
+          'Reminder refresh after clearing completion failed: $error',
+        );
       }
       return;
     }
@@ -285,20 +302,33 @@ final class DriftHabitRepository implements HabitRepository {
       status: CompletionStatus.done,
       count: count.clamp(1, 1000000),
     );
+    final updatedHabit = await getById(habitId);
+    if (updatedHabit != null && count >= updatedHabit.commitment.targetCount) {
+      await gamification?.awardHabit(habitId, date);
+    } else {
+      await gamification?.removeHabitReward(habitId, date);
+    }
     try {
       await reminders?.refreshForCommitment(habitId);
-    } catch (_) {
-      /* Keep completion controls available offline. */
+    } catch (error) {
+      // Keep completion controls available offline.
+      NotificationLog.error(
+        'Reminder refresh after recording completion failed: $error',
+      );
     }
   }
 
   @override
   Future<void> removeCompletion(String habitId, CalendarDate date) async {
     await completionRepository.remove(habitId, date);
+    await gamification?.removeHabitReward(habitId, date);
     try {
       await reminders?.refreshForCommitment(habitId);
-    } catch (_) {
-      /* Keep history edits available when notifications fail. */
+    } catch (error) {
+      // Keep history edits available when notifications fail.
+      NotificationLog.error(
+        'Reminder refresh after history edit failed: $error',
+      );
     }
   }
 }
