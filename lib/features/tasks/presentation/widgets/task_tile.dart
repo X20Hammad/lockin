@@ -1,18 +1,20 @@
-// Task row with completion, category, due date, priority, and notes.
+// Flat Quiet Ledger task row with completion, metadata, and task actions.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/application/interaction_preferences.dart';
 import '../../../../core/domain/calendar_date.dart';
 import '../../../../core/domain/enums.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/lockin_colors.dart';
+import '../../../../core/theme/lockin_dimensions.dart';
+import '../../../../core/theme/lockin_spacing.dart';
+import '../../../../core/theme/lockin_typography.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/widgets/lockin_motion.dart';
 import '../../domain/task_item.dart';
-import '../../../../../core/application/interaction_preferences.dart';
-import '../../../../../core/widgets/lockin_motion.dart';
 
-/// Task row with separate completion and edit tap targets.
+/// Flat task row with separate completion, edit, focus, and swipe actions.
 class TaskTile extends ConsumerWidget {
   /// Creates a task tile.
   const TaskTile({
@@ -45,164 +47,218 @@ class TaskTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
     final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
     final completed = item.isCompleted;
     final due = item.commitment.dueDate;
-    final theme = Theme.of(context);
-    final darkTheme = theme.brightness == Brightness.dark;
+    final overdue = item.isOverdue(today);
+    final category = item.category;
+    final notes = item.commitment.notes;
     final priority = item.commitment.priority;
-    final (icon, color, label) = switch (priority) {
+    final (priorityIcon, priorityColor, priorityLabel) = switch (priority) {
       Priority.none => (null, null, null),
       Priority.low => (
         Icons.flag_outlined,
-        darkTheme ? AppColors.darkPriorityLow : AppColors.priorityLow,
+        colors.inkSecondary,
         'Low priority',
       ),
       Priority.medium => (
-        Icons.flag,
-        darkTheme ? AppColors.darkPriorityMedium : AppColors.priorityMedium,
+        Icons.flag_outlined,
+        colors.warning,
         'Medium priority',
       ),
-      Priority.high => (
-        Icons.priority_high,
-        darkTheme ? AppColors.darkPriorityHigh : AppColors.priorityHigh,
-        'High priority',
-      ),
+      Priority.high => (Icons.flag_outlined, colors.danger, 'High priority'),
     };
+
+    final metadata = <Widget>[
+      if (due != null)
+        Text(
+          dateLabel(due, today),
+          style: typography.bodyS.copyWith(
+            color: overdue ? colors.danger : colors.inkSecondary,
+          ),
+        ),
+      if (category != null)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: Color(category.colorValue),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: LockinSpacing.space1),
+            Flexible(
+              child: Text(
+                category.name,
+                style: typography.bodyS.copyWith(color: colors.inkSecondary),
+              ),
+            ),
+          ],
+        ),
+      if (priorityIcon != null && priorityLabel != null)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              priorityIcon,
+              size: LockinDimensions.iconInline,
+              color: priorityColor,
+            ),
+            const SizedBox(width: LockinSpacing.space1),
+            Flexible(
+              child: Text(
+                priorityLabel,
+                style: typography.bodyS.copyWith(color: colors.inkSecondary),
+              ),
+            ),
+          ],
+        ),
+      if (overdue)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              size: LockinDimensions.iconInline,
+              color: colors.danger,
+              semanticLabel: 'Overdue',
+            ),
+            const SizedBox(width: LockinSpacing.space1),
+            Flexible(
+              child: Text(
+                'Overdue',
+                style: typography.bodyS.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
+        ),
+    ];
+
     return Dismissible(
       key: ValueKey(item.commitment.id),
       direction: DismissDirection.endToStart,
       confirmDismiss: (_) async {
+        lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
         onDelete();
         return false;
       },
       background: Container(
         alignment: Alignment.centerRight,
-        color: theme.colorScheme.errorContainer,
-        padding: const EdgeInsets.only(right: 24),
-        child: Icon(
-          Icons.delete_outline,
-          color: theme.colorScheme.onErrorContainer,
-        ),
+        color: colors.dangerTint,
+        padding: const EdgeInsets.only(right: LockinSpacing.space6),
+        child: Icon(Icons.delete_outline, color: colors.danger),
       ),
-      child: Card(
-        margin: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spacing16,
-          vertical: AppConstants.spacing4,
-        ),
-        child: Row(
-          children: [
-            const SizedBox(width: AppConstants.spacing8),
-            AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              width: 3,
-              height: 42,
-              decoration: BoxDecoration(
-                color: completed
-                    ? theme.colorScheme.outlineVariant
-                    : item.isOverdue(today)
-                    ? theme.colorScheme.error
-                    : color ??
-                          theme.colorScheme.primary.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(AppConstants.radius8),
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: LockinDimensions.taskRowMinHeight,
             ),
-            const SizedBox(width: AppConstants.spacing4),
-            Semantics(
-              label: completed
-                  ? 'Mark ${item.commitment.title} open'
-                  : 'Complete ${item.commitment.title}',
-              button: true,
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: Checkbox(
-                  value: completed,
-                  onChanged: (value) {
-                    lockinHaptic(enabled: haptics, success: value ?? false);
-                    onToggle(value ?? false);
-                  },
-                ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: LockinSpacing.space2,
               ),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: onOpen,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 4,
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: LockinDimensions.touchTarget,
+                    child: Checkbox(
+                      value: completed,
+                      semanticLabel: completed
+                          ? 'Mark ${item.commitment.title} open'
+                          : 'Complete ${item.commitment.title}',
+                      onChanged: (value) {
+                        final next = value ?? false;
+                        lockinHaptic(enabled: haptics, success: next);
+                        onToggle(next);
+                      },
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.commitment.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          decoration: completed
-                              ? TextDecoration.lineThrough
-                              : null,
-                          color: completed
-                              ? theme.colorScheme.onSurfaceVariant
-                              : null,
-                        ),
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                  const SizedBox(width: LockinSpacing.space1),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.light,
+                        );
+                        onOpen();
+                      },
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (due != null)
+                          AnimatedDefaultTextStyle(
+                            duration: lockinAnimationDuration(
+                              context,
+                              const Duration(milliseconds: 120),
+                            ),
+                            curve: Curves.easeInOutCubic,
+                            style: typography.bodyL.copyWith(
+                              color: completed
+                                  ? colors.inkSecondary
+                                  : colors.ink,
+                              decoration: completed
+                                  ? TextDecoration.lineThrough
+                                  : TextDecoration.none,
+                              decorationColor: colors.inkSecondary,
+                            ),
+                            child: Text(item.commitment.title),
+                          ),
+                          if (metadata.isNotEmpty) ...[
+                            const SizedBox(height: LockinSpacing.space1),
+                            Wrap(
+                              spacing: LockinSpacing.space2,
+                              runSpacing: LockinSpacing.space1,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: metadata,
+                            ),
+                          ],
+                          if (notes != null && notes.isNotEmpty) ...[
+                            const SizedBox(height: LockinSpacing.space1),
                             Text(
-                              dateLabel(due, today),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: item.isOverdue(today)
-                                    ? theme.colorScheme.error
-                                    : theme.colorScheme.onSurfaceVariant,
+                              notes,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: typography.bodyS.copyWith(
+                                color: colors.inkSecondary,
                               ),
                             ),
-                          if (item.category case final category?)
-                            Chip(
-                              avatar: CircleAvatar(
-                                backgroundColor: Color(category.colorValue),
-                                radius: 5,
-                              ),
-                              label: Text(category.name),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          if (icon != null)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(icon, size: 16, color: color),
-                                const SizedBox(width: 3),
-                                Text(label!, style: theme.textTheme.labelSmall),
-                              ],
-                            ),
+                          ],
                         ],
                       ),
-                      if (item.commitment.notes case final notes?
-                          when notes.isNotEmpty)
-                        Text(
-                          notes,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                  if (!completed)
+                    IconButton(
+                      tooltip: 'Focus on ${item.commitment.title}',
+                      onPressed: () {
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.light,
+                        );
+                        onFocus();
+                      },
+                      iconSize: LockinDimensions.iconControl,
+                      icon: const Icon(Icons.center_focus_strong),
+                    ),
+                ],
               ),
             ),
-            if (!completed)
-              IconButton(
-                tooltip: 'Focus on ${item.commitment.title}',
-                onPressed: onFocus,
-                icon: const Icon(Icons.center_focus_strong),
-              ),
-          ],
-        ),
+          ),
+          Divider(
+            height: LockinSpacing.hairline,
+            thickness: LockinSpacing.hairline,
+            color: colors.border,
+            indent: LockinDimensions.touchTarget + LockinSpacing.space1,
+          ),
+        ],
       ),
     );
   }

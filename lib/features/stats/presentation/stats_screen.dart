@@ -4,20 +4,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/domain/calendar_date.dart';
-import '../../../core/providers/today_provider.dart';
-import '../../../core/router/route_names.dart';
-import '../../../core/widgets/lockin_components.dart';
-import '../../habits/application/habits_providers.dart';
-import '../../focus/application/focus_providers.dart';
-import '../../gamification/data/gamification_service.dart';
 import '../../../core/domain/commitment.dart';
 import '../../../core/domain/enums.dart';
+import '../../../core/providers/clock_provider.dart';
+import '../../../core/providers/today_provider.dart';
+import '../../../core/router/route_names.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
+import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
+import '../../focus/application/focus_providers.dart';
 import '../../focus/domain/focus_session.dart';
+import '../../gamification/data/gamification_service.dart';
+import '../../habits/application/habits_providers.dart';
 import '../application/stats_providers.dart';
 import '../domain/stats_period.dart';
 import '../domain/stats_snapshot.dart';
+
+/// Minimum height of one metric-grid cell from FOUNDATIONS.md section 4.6.
+const double _metricCellMinHeight = 88;
+
+/// Bar width in the Quiet Ledger statistics charts.
+const double _chartBarWidth = 12;
+
+/// Shared corner radius for chart bars, heatmap cells, and legend swatches.
+const double _chartRadius = 2;
+
+/// Minimum height of a flat Statistics navigation row.
+const double _navigationRowMinHeight = 72;
 
 /// Reactive task, habit, streak, and activity statistics.
 class StatsScreen extends ConsumerWidget {
@@ -29,156 +49,300 @@ class StatsScreen extends ConsumerWidget {
     final period = ref.watch(statsPeriodProvider);
     final range = ref.watch(statsDateRangeProvider);
     final today = ref.watch(todayProvider);
+    final now = ref.watch(clockProvider).now().toLocal();
     final data = ref.watch(statsSnapshotProvider);
     final commitments = ref.watch(statsCommitmentsProvider);
     final focusHistory = ref.watch(focusHistoryProvider);
     final gamification = ref.watch(gamificationSnapshotProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Performance analytics'), Text('Stats')],
-        ),
-      ),
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.data,
+      bottomClearance: LockinPageBottomClearance.navigation,
+      header: const LockinPageHeader(title: 'Stats'),
       body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: TextButton.icon(
-            onPressed: () {
-              ref.invalidate(statsCommitmentsProvider);
-              ref.invalidate(statsCompletionsProvider);
-              ref.invalidate(activeHabitsProvider);
-              ref.invalidate(statsSnapshotProvider);
-            },
-            icon: const Icon(Icons.refresh),
-            label: const Text('Statistics could not load. Retry'),
-          ),
+        loading: () => const _StatsSkeleton(),
+        error: (error, _) => LockinEmptyState(
+          icon: Icons.error_outline,
+          title: 'Statistics could not load',
+          message: 'Try loading your statistics again.',
+          actionLabel: 'Retry',
+          onAction: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+            ref.invalidate(statsCommitmentsProvider);
+            ref.invalidate(statsCompletionsProvider);
+            ref.invalidate(activeHabitsProvider);
+            ref.invalidate(statsSnapshotProvider);
+          },
+          danger: true,
         ),
-        data: (snapshot) => ListView(
-          key: const PageStorageKey('stats-dashboard'),
-          padding: const EdgeInsets.only(bottom: AppConstants.spacing24),
+        data: (snapshot) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppConstants.spacing16,
-                AppConstants.spacing16,
-                AppConstants.spacing16,
-                AppConstants.spacing8,
-              ),
-              child: SegmentedButton<StatsPeriod>(
-                segments: const [
-                  ButtonSegment(
-                    value: StatsPeriod.thisWeek,
-                    label: Text('Week'),
-                  ),
-                  ButtonSegment(
-                    value: StatsPeriod.thisMonth,
-                    label: Text('Month'),
-                  ),
-                  ButtonSegment(
-                    value: StatsPeriod.last30Days,
-                    label: Text('30 days'),
-                  ),
-                  ButtonSegment(
-                    value: StatsPeriod.thisYear,
-                    label: Text('Year'),
-                  ),
-                ],
-                selected: {period},
-                onSelectionChanged: (value) =>
-                    ref.read(statsPeriodProvider.notifier).select(value.first),
-              ),
+            _PeriodControls(
+              period: period,
+              range: range,
+              onSelected: (value) {
+                if (value == period) return;
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                ref.read(statsPeriodProvider.notifier).select(value);
+              },
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spacing16,
-              ),
-              child: Text(
-                '${range.from.format()} – ${range.to.format()}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            _Overview(snapshot: snapshot),
+            const SizedBox(height: LockinSpacing.space6),
+            _OverviewGrid(snapshot: snapshot),
             gamification.when(
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
-              data: (game) => _GamificationInsight(
-                level: game.level.level,
-                totalXp: game.level.totalXp,
-                unlocked: game.achievements
-                    .where((item) => item.isUnlocked)
-                    .length,
+              data: (game) => Padding(
+                padding: const EdgeInsets.only(top: LockinSpacing.space4),
+                child: _GamificationMetadata(
+                  level: game.level.level,
+                  totalXp: game.level.totalXp,
+                  progress: game.level.progress,
+                  unlocked: game.achievements
+                      .where((item) => item.isUnlocked)
+                      .length,
+                ),
               ),
             ),
             focusHistory.when(
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
-              data: (sessions) => _FocusInsight(sessions: sessions),
+              data: (sessions) => _FocusInsight(sessions: sessions, now: now),
             ),
             commitments.when(
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
-              data: (items) => _ObservationCards(
+              data: (items) => _ObservationSection(
                 snapshot: snapshot,
                 commitments: items,
                 today: today,
               ),
             ),
-            _SectionTitle(title: 'Task progress'),
-            _MetricCard(
-              title: 'Completed',
-              value: '${snapshot.tasksCompleted}',
-              detail:
-                  '${snapshot.tasksIncomplete} active tasks due in this period remain incomplete',
+            const LockinSectionHeading(title: 'Task progress'),
+            _MetricSummary(
+              metric: _MetricData(
+                label: 'Completed',
+                value: '${snapshot.tasksCompleted}',
+                detail:
+                    '${snapshot.tasksIncomplete} active tasks due in this period remain incomplete',
+              ),
             ),
             _Trend(snapshot: snapshot, habits: false),
-            _SectionTitle(title: 'Habit consistency'),
-            _MetricCard(
-              title: 'Habit consistency',
-              value: '${snapshot.habitConsistency.toStringAsFixed(0)}%',
-              detail:
-                  '${snapshot.habitsCompleted} fully completed habit days. Only scheduled days count toward consistency.',
+            const LockinSectionHeading(title: 'Habit consistency'),
+            _MetricSummary(
+              metric: _MetricData(
+                label: 'Habit consistency',
+                value: '${snapshot.habitConsistency.toStringAsFixed(0)}%',
+                detail:
+                    '${snapshot.habitsCompleted} fully completed habit days. Only scheduled days count toward consistency.',
+              ),
             ),
             _Trend(snapshot: snapshot, habits: true),
-            _SectionTitle(title: 'Activity over the last 12 months'),
-            _Heatmap(activity: snapshot.activityByDate, today: today),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppConstants.spacing16,
-                AppConstants.spacing16,
-                AppConstants.spacing16,
-                AppConstants.spacing8,
-              ),
-              child: Card(
-                child: ListTile(
-                  leading: const Icon(Icons.calendar_month_outlined),
-                  title: const Text('Smart Calendar'),
-                  subtitle: const Text(
-                    'Plan tasks and habits across month, week, and day views.',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push(RoutePaths.calendar),
-                ),
-              ),
+            const LockinSectionHeading(
+              title: 'Activity over the last 12 months',
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppConstants.spacing16,
-                AppConstants.spacing24,
-                AppConstants.spacing16,
-                AppConstants.spacing8,
-              ),
-              child: Card(
-                child: ListTile(
-                  title: const Text('Weekly review'),
-                  subtitle: const Text(
-                    'Review your week and set priorities for the next one.',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push(RoutePaths.weeklyReview),
+            _ActivityHeatmap(
+              activity: snapshot.activityByDate,
+              today: today,
+              haptics: haptics,
+            ),
+            const LockinSectionHeading(title: 'Planning'),
+            _PlanningRows(haptics: haptics),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PeriodControls extends StatelessWidget {
+  const _PeriodControls({
+    required this.period,
+    required this.range,
+    required this.onSelected,
+  });
+
+  final StatsPeriod period;
+  final StatsDateRange range;
+  final ValueChanged<StatsPeriod> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          key: const ValueKey<String>('stats-period-scroll'),
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: LockinDimensions.touchTarget,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SegmentedButton<StatsPeriod>(
+                  key: const ValueKey<String>('stats-period-selector'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: StatsPeriod.thisWeek,
+                      label: Text('Week'),
+                    ),
+                    ButtonSegment(
+                      value: StatsPeriod.thisMonth,
+                      label: Text('Month'),
+                    ),
+                    ButtonSegment(
+                      value: StatsPeriod.last30Days,
+                      label: Text('30 days'),
+                    ),
+                    ButtonSegment(
+                      value: StatsPeriod.thisYear,
+                      label: Text('Year'),
+                    ),
+                  ],
+                  selected: {period},
+                  onSelectionChanged: (value) {
+                    if (value.isEmpty) return;
+                    onSelected(value.first);
+                  },
                 ),
-              ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: LockinSpacing.space2),
+        Text(
+          '${range.from.format()} – ${range.to.format()}',
+          key: const ValueKey<String>('stats-date-range'),
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
+        ),
+      ],
+    );
+  }
+}
+
+final class _MetricData {
+  const _MetricData({required this.label, required this.value, this.detail});
+
+  final String label;
+  final String value;
+  final String? detail;
+}
+
+String _metricSemantics(_MetricData metric) =>
+    '${metric.label}: ${metric.value}'
+    '${metric.detail == null ? '' : '. ${metric.detail}'}';
+
+class _OverviewGrid extends StatelessWidget {
+  const _OverviewGrid({required this.snapshot});
+
+  final StatsSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final windowClass = LockinLayout.of(context).windowClass;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final largeText = textScale >= 1.5;
+    final columns = largeText
+        ? (windowClass == LockinWindowClass.compact ? 1 : 2)
+        : (windowClass == LockinWindowClass.expanded ? 4 : 2);
+    final metrics = <_MetricData>[
+      _MetricData(
+        label: 'Tasks completed',
+        value: '${snapshot.tasksCompleted}',
+      ),
+      _MetricData(
+        label: 'Habit completions',
+        value: '${snapshot.habitsCompleted}',
+      ),
+      _MetricData(
+        label: 'Overall completion',
+        value: '${snapshot.overallRate.toStringAsFixed(0)}%',
+      ),
+      _MetricData(
+        label: 'Current activity streak',
+        value: _streakLength(snapshot.currentActivityStreak),
+        detail:
+            'Best in 12 months: ${_streakLength(snapshot.bestActivityStreak)}',
+      ),
+      _MetricData(
+        label: 'Habit streak',
+        value: '${snapshot.bestHabitCurrentStreak} days',
+        detail: 'Best ${snapshot.bestHabitStreak} days',
+      ),
+      _MetricData(
+        label: 'Task completion',
+        value: '${snapshot.taskRate.toStringAsFixed(0)}%',
+      ),
+    ];
+    final rows = <TableRow>[];
+    for (var start = 0; start < metrics.length; start += columns) {
+      rows.add(
+        TableRow(
+          children: [
+            for (var offset = 0; offset < columns; offset++)
+              if (start + offset < metrics.length)
+                _OverviewCell(metric: metrics[start + offset])
+              else
+                const SizedBox(height: _metricCellMinHeight),
+          ],
+        ),
+      );
+    }
+    return Table(
+      key: const ValueKey<String>('stats-overview-grid'),
+      columnWidths: {
+        for (var column = 0; column < columns; column++)
+          column: const FlexColumnWidth(),
+      },
+      border: TableBorder(
+        top: BorderSide(color: colors.border, width: LockinSpacing.hairline),
+        bottom: BorderSide(color: colors.border, width: LockinSpacing.hairline),
+        horizontalInside: BorderSide(
+          color: colors.border,
+          width: LockinSpacing.hairline,
+        ),
+        verticalInside: BorderSide(
+          color: colors.border,
+          width: LockinSpacing.hairline,
+        ),
+      ),
+      children: rows,
+    );
+  }
+}
+
+class _OverviewCell extends StatelessWidget {
+  const _OverviewCell({required this.metric});
+
+  final _MetricData metric;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _metricCellMinHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: LockinSpacing.space3,
+          vertical: LockinSpacing.space3,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              label: _metricSemantics(metric),
+              child: ExcludeSemantics(child: _MetricText(metric: metric)),
             ),
           ],
         ),
@@ -187,134 +351,109 @@ class StatsScreen extends ConsumerWidget {
   }
 }
 
-class _Overview extends StatelessWidget {
-  const _Overview({required this.snapshot});
-  final StatsSnapshot snapshot;
+class _MetricSummary extends StatelessWidget {
+  const _MetricSummary({required this.metric});
+
+  final _MetricData metric;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppConstants.spacing16),
-    child: GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: AppConstants.spacing8,
-      mainAxisSpacing: AppConstants.spacing8,
-      childAspectRatio: 1.65,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: [
-        _OverviewValue(
-          label: 'Tasks completed',
-          value: '${snapshot.tasksCompleted}',
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: LockinSpacing.space4),
+      child: Semantics(
+        label: _metricSemantics(metric),
+        child: ExcludeSemantics(
+          child: _MetricText(metric: metric, large: true),
         ),
-        _OverviewValue(
-          label: 'Habit completions',
-          value: '${snapshot.habitsCompleted}',
-        ),
-        _OverviewValue(
-          label: 'Overall completion',
-          value: '${snapshot.overallRate.toStringAsFixed(0)}%',
-        ),
-        _OverviewValue(
-          label: 'Current activity streak',
-          value: _streakLength(snapshot.currentActivityStreak),
-          detail:
-              'Best in 12 months: ${_streakLength(snapshot.bestActivityStreak)}',
-        ),
-        _OverviewValue(
-          label: 'Habit streak',
-          value: '${snapshot.bestHabitCurrentStreak} days',
-          detail: 'Best ${snapshot.bestHabitStreak} days',
-        ),
-        _OverviewValue(
-          label: 'Task completion',
-          value: '${snapshot.taskRate.toStringAsFixed(0)}%',
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-class _OverviewValue extends StatelessWidget {
-  const _OverviewValue({required this.label, required this.value, this.detail});
-  final String label;
-  final String value;
-  final String? detail;
+class _MetricText extends StatelessWidget {
+  const _MetricText({required this.metric, this.large = false});
+
+  final _MetricData metric;
+  final bool large;
+
   @override
-  Widget build(BuildContext context) => LockinPanel(
-    accent: label == 'Overall completion',
-    padding: const EdgeInsets.all(AppConstants.spacing12),
-    child: Column(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: AppConstants.spacing4),
-        AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.12),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: Text(
-            value,
-            key: ValueKey(value),
-            style: Theme.of(context).textTheme.titleLarge,
+        Text(
+          metric.value,
+          style: (large ? typography.numericL : typography.numericM).copyWith(
+            color: colors.ink,
           ),
         ),
-        if (detail != null)
-          Text(detail!, style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: LockinSpacing.space1),
+        Text(
+          metric.label,
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
+        ),
+        if (metric.detail != null) ...[
+          const SizedBox(height: LockinSpacing.space1),
+          Text(
+            metric.detail!,
+            style: typography.bodyS.copyWith(color: colors.inkSecondary),
+          ),
+        ],
       ],
-    ),
-  );
+    );
+  }
 }
 
-class _GamificationInsight extends StatelessWidget {
-  const _GamificationInsight({
+class _GamificationMetadata extends StatelessWidget {
+  const _GamificationMetadata({
     required this.level,
     required this.totalXp,
+    required this.progress,
     required this.unlocked,
   });
 
   final int level;
   final int totalXp;
+  final double progress;
   final int unlocked;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppConstants.spacing16,
-      AppConstants.spacing8,
-      AppConstants.spacing16,
-      AppConstants.spacing8,
-    ),
-    child: LockinPanel(
-      accent: true,
-      child: Row(
-        children: [
-          Icon(Icons.bolt, color: Theme.of(context).colorScheme.secondary),
-          const SizedBox(width: AppConstants.spacing12),
-          Expanded(
-            child: Text(
-              'Level $level · $totalXp XP earned · $unlocked achievements unlocked',
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final value = progress.isFinite ? progress.clamp(0.0, 1.0).toDouble() : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Level $level · $totalXp XP earned · $unlocked achievements unlocked',
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
+        ),
+        const SizedBox(height: LockinSpacing.space2),
+        Semantics(
+          label: 'Level $level progress: ${(value * 100).round()}%',
+          child: ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: value,
+              minHeight: LockinSpacing.indicatorHeight,
+              color: colors.ink,
+              backgroundColor: colors.surfaceMuted,
             ),
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      ],
+    );
+  }
 }
 
 class _FocusInsight extends StatelessWidget {
-  const _FocusInsight({required this.sessions});
+  const _FocusInsight({required this.sessions, required this.now});
 
   final List<FocusSession> sessions;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +465,6 @@ class _FocusInsight extends StatelessWidget {
         )
         .toList();
     if (completed.isEmpty) return const SizedBox.shrink();
-    final now = DateTime.now();
     var thisWeek = 0;
     var lastWeek = 0;
     for (final session in completed) {
@@ -359,94 +497,46 @@ class _FocusInsight extends StatelessWidget {
         dailyMinutes[6 - difference] += session.elapsedSeconds ~/ 60;
       }
     }
-    final maxMinutes = dailyMinutes.fold<int>(
-      0,
-      (maximum, value) => value > maximum ? value : maximum,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spacing16,
-        AppConstants.spacing8,
-        AppConstants.spacing16,
-        AppConstants.spacing8,
-      ),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spacing16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.center_focus_strong),
-                  const SizedBox(width: AppConstants.spacing12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Focus trend',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(detail),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spacing12),
-              SizedBox(
-                height: 72,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var index = 0; index < 7; index++)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: Tooltip(
-                            message: '${dailyMinutes[index]} focus minutes',
-                            child: TweenAnimationBuilder<double>(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : AppConstants.durationMedium,
-                              tween: Tween(
-                                begin: 0,
-                                end: maxMinutes == 0
-                                    ? 0
-                                    : 54 * dailyMinutes[index] / maxMinutes,
-                              ),
-                              builder: (context, height, _) => Container(
-                                height: height,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [
-                                      Theme.of(context).colorScheme.primary,
-                                      Theme.of(context).colorScheme.secondary,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    final today = CalendarDate(now.year, now.month, now.day);
+    final dates = [
+      for (var index = 0; index < 7; index++) today.addDays(index - 6),
+    ];
+    final labels = [for (final date in dates) _weekday(date)];
+    final tooltips = [
+      for (final minutes in dailyMinutes) '$minutes focus minutes',
+    ];
+    final semanticLabels = [
+      for (var index = 0; index < 7; index++)
+        '${dates[index].format()}, ${dailyMinutes[index]} focus minutes',
+    ];
+    final total = dailyMinutes.fold<int>(0, (sum, value) => sum + value);
+    return Center(
+      child: ConstrainedBox(
+        key: const ValueKey<String>('stats-focus-block'),
+        constraints: const BoxConstraints(
+          maxWidth: LockinLayout.readingMaxWidth,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LockinSectionHeading(title: 'Focus trend', eyebrow: detail),
+            _BarChart(
+              values: dailyMinutes,
+              labels: labels,
+              tooltips: tooltips,
+              semanticLabels: semanticLabels,
+              summary: 'Focus minutes over the last 7 days: $total total.',
+              emptyMessage: 'No focus minutes recorded in the last 7 days.',
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ObservationCards extends StatelessWidget {
-  const _ObservationCards({
+class _ObservationSection extends StatelessWidget {
+  const _ObservationSection({
     required this.snapshot,
     required this.commitments,
     required this.today,
@@ -458,6 +548,7 @@ class _ObservationCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
     final overdue = commitments
         .where(
           (item) =>
@@ -477,13 +568,13 @@ class _ObservationCards extends StatelessWidget {
               item.dueDate! <= today.addDays(7),
         )
         .length;
-
-    final observations = <(IconData, String, String)>[];
+    final observations = <(IconData, String, String, Color)>[];
     if (overdue > 0) {
       observations.add((
         Icons.warning_amber_outlined,
         'Review overdue tasks',
         '$overdue active task${overdue == 1 ? '' : 's'} are past their due date.',
+        colors.danger,
       ));
     }
     if (approaching > 0) {
@@ -491,6 +582,7 @@ class _ObservationCards extends StatelessWidget {
         Icons.schedule_outlined,
         'Prepare approaching deadlines',
         '$approaching task${approaching == 1 ? '' : 's'} are due within the next 7 days.',
+        colors.warning,
       ));
     }
     if (snapshot.habitConsistency < 70 && snapshot.habitsScheduled > 0) {
@@ -498,6 +590,7 @@ class _ObservationCards extends StatelessWidget {
         Icons.loop,
         'Recheck habit consistency',
         'Your recorded habit consistency is ${snapshot.habitConsistency.toStringAsFixed(0)}% in the selected period.',
+        colors.warning,
       ));
     }
     if (snapshot.taskRate >= 80 && snapshot.tasksCompleted > 0) {
@@ -505,6 +598,7 @@ class _ObservationCards extends StatelessWidget {
         Icons.check_circle_outline,
         'Protect your task rhythm',
         'Task completion is ${snapshot.taskRate.toStringAsFixed(0)}% for the measured tasks.',
+        colors.success,
       ));
     }
     if (observations.isEmpty) {
@@ -512,243 +606,321 @@ class _ObservationCards extends StatelessWidget {
         Icons.insights_outlined,
         'Build a reliable baseline',
         'Complete tasks, habits, or Focus sessions to unlock more observations.',
+        colors.inkSecondary,
       ));
     }
-    return Column(
-      children: [
-        const LockinSectionHeading(
-          title: 'Observations',
-          eyebrow: 'Deterministic insights',
+    return Center(
+      child: ConstrainedBox(
+        key: const ValueKey<String>('stats-observations-block'),
+        constraints: const BoxConstraints(
+          maxWidth: LockinLayout.readingMaxWidth,
         ),
-        for (final observation in observations)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.spacing16,
-              vertical: AppConstants.spacing4,
-            ),
-            child: Card(
-              child: ListTile(
-                leading: Icon(
-                  observation.$1,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
-                title: Text(observation.$2),
-                subtitle: Text(observation.$3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const LockinSectionHeading(title: 'Observations'),
+            for (var index = 0; index < observations.length; index++) ...[
+              if (index > 0) const SizedBox(height: LockinSpacing.space3),
+              _ObservationRow(observation: observations[index]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ObservationRow extends StatelessWidget {
+  const _ObservationRow({required this.observation});
+
+  final (IconData, String, String, Color) observation;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          observation.$1,
+          size: LockinDimensions.iconControl,
+          color: observation.$4,
+        ),
+        const SizedBox(width: LockinSpacing.space3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                observation.$2,
+                style: typography.titleS.copyWith(color: colors.ink),
               ),
-            ),
+              const SizedBox(height: LockinSpacing.space1),
+              Text(
+                observation.$3,
+                style: typography.bodyM.copyWith(color: colors.inkSecondary),
+              ),
+            ],
           ),
+        ),
       ],
     );
   }
 }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.title,
-    required this.value,
-    required this.detail,
-  });
-  final String title;
-  final String value;
-  final String detail;
-  @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.symmetric(
-      horizontal: AppConstants.spacing16,
-      vertical: AppConstants.spacing4,
-    ),
-    child: ListTile(
-      title: Text(title),
-      trailing: Text(value, style: Theme.of(context).textTheme.titleMedium),
-      subtitle: Text(detail),
-    ),
-  );
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title});
-  final String title;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppConstants.spacing16,
-      AppConstants.spacing16,
-      AppConstants.spacing16,
-      AppConstants.spacing4,
-    ),
-    child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-  );
-}
-
 class _Trend extends StatelessWidget {
   const _Trend({required this.snapshot, required this.habits});
+
   final StatsSnapshot snapshot;
   final bool habits;
+
   @override
   Widget build(BuildContext context) {
-    final values = snapshot.dailyTrend
-        .map((day) => habits ? day.habits : day.tasks)
-        .toList();
+    final values = [
+      for (final day in snapshot.dailyTrend) habits ? day.habits : day.tasks,
+    ];
+    final labels = [for (final day in snapshot.dailyTrend) _weekday(day.date)];
+    final unit = habits ? 'habit days' : 'tasks';
+    final tooltips = [
+      for (var index = 0; index < snapshot.dailyTrend.length; index++)
+        '${snapshot.dailyTrend[index].date.format()}: ${values[index]} $unit',
+    ];
+    final semanticLabels = [
+      for (var index = 0; index < snapshot.dailyTrend.length; index++)
+        '${snapshot.dailyTrend[index].date.format()}, ${values[index]} $unit',
+    ];
+    final total = values.fold<int>(0, (sum, value) => sum + value);
+    final summary = habits
+        ? 'Completed habit days over the last ${values.length} days: $total total.'
+        : 'Task completions over the last ${values.length} days: $total total.';
+    return _BarChart(
+      values: values,
+      labels: labels,
+      tooltips: tooltips,
+      semanticLabels: semanticLabels,
+      summary: summary,
+      emptyMessage: 'No activity in this period.',
+    );
+  }
+}
+
+class _BarChart extends StatelessWidget {
+  const _BarChart({
+    required this.values,
+    required this.labels,
+    required this.tooltips,
+    required this.semanticLabels,
+    required this.summary,
+    required this.emptyMessage,
+  });
+
+  final List<int> values;
+  final List<String> labels;
+  final List<String> tooltips;
+  final List<String> semanticLabels;
+  final String summary;
+  final String emptyMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
     final maxValue = values.fold<int>(
       0,
       (maximum, value) => value > maximum ? value : maximum,
     );
-    final content = values.every((value) => value == 0)
-        ? const Text('No activity in this part of the selected period yet.')
-        : Row(
+    if (values.isEmpty || maxValue == 0) {
+      return Text(
+        emptyMessage,
+        style: typography.bodyM.copyWith(color: colors.inkSecondary),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          summary,
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
+        ),
+        const SizedBox(height: LockinSpacing.space3),
+        SizedBox(
+          height: LockinDimensions.chartPlotMinHeight,
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              for (var index = 0; index < snapshot.dailyTrend.length; index++)
+              for (var index = 0; index < values.length; index++)
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Tooltip(
-                          message:
-                              '${snapshot.dailyTrend[index].date.format()}: ${values[index]} ${habits ? 'habit days' : 'tasks'}',
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(
-                              begin: 0,
-                              end: 72 * values[index] / maxValue,
-                            ),
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 520),
-                            curve: Curves.easeOutCubic,
-                            builder: (context, height, _) => Container(
-                              height: height,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    Theme.of(context).colorScheme.primary,
-                                    Theme.of(context).colorScheme.secondary,
-                                  ],
-                                ),
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(4),
-                                ),
+                  child: Semantics(
+                    label: semanticLabels[index],
+                    child: Tooltip(
+                      message: tooltips[index],
+                      excludeFromSemantics: true,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            width: _chartBarWidth,
+                            height:
+                                constraints.maxHeight *
+                                (values[index] / maxValue),
+                            decoration: BoxDecoration(
+                              color: colors.chartPrimary,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(_chartRadius),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: AppConstants.spacing4),
-                        Text(
-                          _weekday(snapshot.dailyTrend[index].date),
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
             ],
-          );
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacing16,
-        vertical: AppConstants.spacing4,
-      ),
-      child: LockinPanel(
-        padding: const EdgeInsets.all(AppConstants.spacing12),
-        child: SizedBox(height: 100, child: content),
-      ),
+          ),
+        ),
+        Container(height: LockinSpacing.hairline, color: colors.border),
+        const SizedBox(height: LockinSpacing.space2),
+        Row(
+          children: [
+            for (var index = 0; index < labels.length; index++)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    labels[index],
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
-
-  String _weekday(CalendarDate date) =>
-      const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][date.weekday - 1];
 }
 
-class _Heatmap extends StatelessWidget {
-  const _Heatmap({required this.activity, required this.today});
+class _ActivityHeatmap extends StatelessWidget {
+  const _ActivityHeatmap({
+    required this.activity,
+    required this.today,
+    required this.haptics,
+  });
+
   final Map<CalendarDate, int> activity;
   final CalendarDate today;
-  static const double _cell = 11;
-  static const double _gap = 3;
+  final bool haptics;
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
     final start = today.addDays(-364);
     final firstMonday = start.addDays(1 - start.weekday);
     final weekCount = (firstMonday.daysBetween(today) ~/ 7) + 1;
-    final neutral = Theme.of(context).colorScheme.surfaceContainerHighest;
-    final primary = Theme.of(context).colorScheme.primary;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: AppConstants.spacing16),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final cellSize = LockinDimensions.heatmapCellMax;
+    final gap = LockinDimensions.heatmapGap;
+    final activeDays = activity.entries
+        .where(
+          (entry) =>
+              entry.key >= start && entry.key <= today && entry.value > 0,
+        )
+        .length;
+    final summary =
+        '$activeDays active ${activeDays == 1 ? 'day' : 'days'} in the last 12 months';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          summary,
+          key: const ValueKey<String>('stats-heatmap-summary'),
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
+        ),
+        const SizedBox(height: LockinSpacing.space3),
+        SingleChildScrollView(
+          key: const ValueKey<String>('stats-heatmap-scroll'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: LockinSpacing.space2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
                 children: [
-                  Column(
-                    children: [
-                      for (final day in const ['M', '', 'W', '', 'F', '', ''])
-                        SizedBox(
-                          height: _cell + _gap,
-                          width: AppConstants.spacing16,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              day,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
+                  for (final day in const ['M', '', 'W', '', 'F', '', ''])
+                    SizedBox(
+                      height: cellSize + gap,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          day,
+                          style: typography.bodyS.copyWith(
+                            color: colors.inkSecondary,
                           ),
                         ),
-                    ],
-                  ),
-                  for (var week = 0; week < weekCount; week++)
-                    Padding(
-                      padding: const EdgeInsets.only(right: _gap),
-                      child: Column(
-                        children: [
-                          for (var weekday = 0; weekday < 7; weekday++)
-                            _HeatCell(
-                              date: firstMonday.addDays(week * 7 + weekday),
-                              start: start,
-                              today: today,
-                              count:
-                                  activity[firstMonday.addDays(
-                                    week * 7 + weekday,
-                                  )] ??
-                                  0,
-                              neutral: neutral,
-                              primary: primary,
-                            ),
-                        ],
                       ),
                     ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppConstants.spacing8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text('Less', style: Theme.of(context).textTheme.labelSmall),
-                const SizedBox(width: AppConstants.spacing4),
-                for (var level = 0; level < 5; level++)
-                  Container(
-                    width: _cell,
-                    height: _cell,
-                    margin: const EdgeInsets.only(right: _gap),
-                    decoration: BoxDecoration(
-                      color: _heatColor(context, level, neutral, primary),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                Text('More', style: Theme.of(context).textTheme.labelSmall),
-              ],
-            ),
-          ],
+              const SizedBox(width: LockinSpacing.space1),
+              for (var week = 0; week < weekCount; week++)
+                Column(
+                  children: [
+                    for (var weekday = 0; weekday < 7; weekday++)
+                      _HeatCell(
+                        date: firstMonday.addDays(week * 7 + weekday),
+                        start: start,
+                        today: today,
+                        count:
+                            activity[firstMonday.addDays(week * 7 + weekday)] ??
+                            0,
+                        cellSize: cellSize,
+                        gap: gap,
+                        haptics: haptics,
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ),
-      ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: LockinSpacing.space6),
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: LockinSpacing.space1,
+            runSpacing: LockinSpacing.space1,
+            children: [
+              Text(
+                'Less',
+                style: typography.bodyS.copyWith(color: colors.inkSecondary),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var level = 0; level < 5; level++) ...[
+                    if (level > 0)
+                      const SizedBox(width: LockinDimensions.heatmapGap),
+                    Container(
+                      key: ValueKey<String>('stats-heatmap-legend-$level'),
+                      width: cellSize,
+                      height: cellSize,
+                      decoration: BoxDecoration(
+                        color: colors.dataViz[level],
+                        borderRadius: BorderRadius.circular(_chartRadius),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              Text(
+                'More',
+                style: typography.bodyS.copyWith(color: colors.inkSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -759,55 +931,170 @@ class _HeatCell extends StatelessWidget {
     required this.start,
     required this.today,
     required this.count,
-    required this.neutral,
-    required this.primary,
+    required this.cellSize,
+    required this.gap,
+    required this.haptics,
   });
+
   final CalendarDate date;
   final CalendarDate start;
   final CalendarDate today;
   final int count;
-  final Color neutral;
-  final Color primary;
+  final double cellSize;
+  final double gap;
+  final bool haptics;
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
     final inRange = date >= start && date <= today;
-    final level = !inRange || count == 0
-        ? 0
-        : count == 1
-        ? 1
-        : count <= 3
-        ? 2
-        : count <= 5
-        ? 3
-        : 4;
-    return InkWell(
-      onTap: inRange
-          ? () => ScaffoldMessenger.of(context).showSnackBar(
+    if (!inRange) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: gap),
+        child: ExcludeSemantics(
+          child: SizedBox(width: cellSize, height: cellSize),
+        ),
+      );
+    }
+    final cell = Container(
+      width: cellSize,
+      height: cellSize,
+      decoration: BoxDecoration(
+        color: colors.dataViz[_heatLevel(count)],
+        borderRadius: BorderRadius.circular(_chartRadius),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: gap),
+      child: Semantics(
+        label: '${date.format()}, $count completed activities',
+        button: true,
+        child: InkWell(
+          key: ValueKey<String>('stats-heat-cell-${date.format()}'),
+          borderRadius: BorderRadius.circular(_chartRadius),
+          onTap: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+            ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('${date.format()} · $count completed activities'),
               ),
-            )
-          : null,
-      borderRadius: BorderRadius.circular(2),
-      child: Semantics(
-        label: '${date.format()}, $count completed activities',
-        button: inRange,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          width: _Heatmap._cell,
-          height: _Heatmap._cell,
-          margin: const EdgeInsets.only(bottom: _Heatmap._gap),
-          decoration: BoxDecoration(
-            color: _heatColor(context, level, neutral, primary),
-            borderRadius: BorderRadius.circular(3),
-            border: count > 0
-                ? Border.all(
-                    color: Theme.of(context).colorScheme.secondary
-                        .withValues(alpha: 0.25),
-                  )
-                : null,
+            );
+          },
+          child: cell,
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanningRows extends StatelessWidget {
+  const _PlanningRows({required this.haptics});
+
+  final bool haptics;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Hairline(color: colors.border),
+        _NavigationRow(
+          key: const ValueKey<String>('stats-nav-calendar'),
+          icon: Icons.calendar_month_outlined,
+          title: 'Smart Calendar',
+          subtitle: 'Plan tasks and habits across month, week, and day views.',
+          onTap: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+            context.push(RoutePaths.calendar);
+          },
+        ),
+        _Hairline(color: colors.border),
+        _NavigationRow(
+          key: const ValueKey<String>('stats-nav-weekly-review'),
+          icon: Icons.rate_review_outlined,
+          title: 'Weekly review',
+          subtitle: 'Review your week and set priorities for the next one.',
+          onTap: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+            context.push(RoutePaths.weeklyReview);
+          },
+        ),
+        _Hairline(color: colors.border),
+      ],
+    );
+  }
+}
+
+class _Hairline extends StatelessWidget {
+  const _Hairline({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: LockinSpacing.hairline,
+    child: ColoredBox(color: color),
+  );
+}
+
+class _NavigationRow extends StatelessWidget {
+  const _NavigationRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _navigationRowMinHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: LockinDimensions.iconControl,
+                color: colors.inkSecondary,
+              ),
+              const SizedBox(width: LockinSpacing.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: typography.titleM.copyWith(color: colors.ink),
+                    ),
+                    const SizedBox(height: LockinSpacing.space1),
+                    Text(
+                      subtitle,
+                      style: typography.bodyS.copyWith(
+                        color: colors.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: LockinSpacing.space3),
+              Icon(
+                Icons.chevron_right,
+                size: LockinDimensions.iconControl,
+                color: colors.inkSecondary,
+              ),
+            ],
           ),
         ),
       ),
@@ -815,19 +1102,83 @@ class _HeatCell extends StatelessWidget {
   }
 }
 
-Color _heatColor(
-  BuildContext context,
-  int level,
-  Color neutral,
-  Color primary,
-) {
-  if (level == 0) return neutral;
-  final accent = Color.lerp(
-    primary,
-    Theme.of(context).colorScheme.secondary,
-    (level - 1) / 3,
-  )!;
-  return Color.lerp(neutral, accent, 0.36 + 0.2 * (level - 1))!;
+class _StatsSkeleton extends StatelessWidget {
+  const _StatsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      key: ValueKey<String>('stats-skeleton'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: LockinSkeleton(height: 40, width: 260),
+        ),
+        SizedBox(height: LockinSpacing.space2),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: LockinSkeleton(height: 14, width: 140),
+        ),
+        SizedBox(height: LockinSpacing.space6),
+        _SkeletonGrid(),
+        SizedBox(height: LockinSpacing.space4),
+        LockinSkeleton(height: 14, width: 220),
+        SizedBox(height: LockinSpacing.space2),
+        LockinSkeleton(height: LockinSpacing.indicatorHeight),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 150),
+        SizedBox(height: LockinSpacing.space3),
+        LockinSkeleton(height: 40, width: 110),
+        SizedBox(height: LockinSpacing.space2),
+        LockinSkeleton(height: 14, width: 230),
+        SizedBox(height: LockinSpacing.space4),
+        LockinSkeleton(height: LockinDimensions.chartPlotMinHeight),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 160),
+        SizedBox(height: LockinSpacing.space3),
+        LockinSkeleton(height: 40, width: 90),
+        SizedBox(height: LockinSpacing.space4),
+        LockinSkeleton(height: LockinDimensions.chartPlotMinHeight),
+      ],
+    );
+  }
 }
+
+class _SkeletonGrid extends StatelessWidget {
+  const _SkeletonGrid();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var row = 0; row < 2; row++)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: row == 0 ? LockinSpacing.space2 : 0,
+            ),
+            child: const Row(
+              children: [
+                Expanded(child: LockinSkeleton(height: _metricCellMinHeight)),
+                SizedBox(width: LockinSpacing.space2),
+                Expanded(child: LockinSkeleton(height: _metricCellMinHeight)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+int _heatLevel(int count) {
+  if (count <= 0) return 0;
+  if (count == 1) return 1;
+  if (count <= 3) return 2;
+  if (count <= 5) return 3;
+  return 4;
+}
+
+String _weekday(CalendarDate date) =>
+    const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][date.weekday - 1];
 
 String _streakLength(int days) => days >= 365 ? '365+ days' : '$days days';

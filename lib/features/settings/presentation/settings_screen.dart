@@ -1,18 +1,23 @@
-// Settings presentation screen with appearance and app metadata controls.
+// Settings presentation screen with appearance, motion, account, and app info.
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
-import '../../../core/firebase/firebase_status.dart';
-import '../../../core/firebase/cloud_sync_service.dart';
-import '../../../core/widgets/lockin_components.dart';
-import '../../../core/router/route_names.dart';
-import '../../auth/application/auth_controller.dart';
 import '../../../core/application/interaction_preferences.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/firebase/cloud_sync_service.dart';
+import '../../../core/firebase/firebase_status.dart';
+import '../../../core/router/route_names.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
+import '../../auth/application/auth_controller.dart';
 import '../application/theme_mode_controller.dart';
+import 'widgets/settings_row.dart';
 
 /// Settings screen providing configuration for appearance and application details.
 class SettingsScreen extends ConsumerWidget {
@@ -20,279 +25,340 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
+    final colors = Theme.of(context).extension<LockinColors>()!;
     final currentThemeMode = ref.watch(themeModeControllerProvider);
     final auth = ref.watch(authControllerProvider);
     final interactions = ref.watch(interactionPreferencesProvider);
     final firebaseStatus = ref.watch(firebaseStatusProvider);
     final cloudSyncStatus = ref.watch(cloudSyncStatusProvider);
+    final haptics = interactions.hapticsEnabled;
+    final ambientReduceMotion = MediaQuery.disableAnimationsOf(context);
+    final platformReduceMotion = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+    final systemReduceMotion =
+        platformReduceMotion ||
+        (ambientReduceMotion && !interactions.reduceMotion);
+    final reduceMotionValue = interactions.reduceMotion || systemReduceMotion;
+    final user = auth.user;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Personalize'), Text('Settings')],
-        ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.spacing16,
-            vertical: AppConstants.spacing20,
-          ),
-          children: [
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  cloudSyncStatus.kind == CloudSyncStatusKind.synced
-                      ? Icons.cloud_done_outlined
-                      : cloudSyncStatus.kind == CloudSyncStatusKind.offline
-                      ? Icons.cloud_off_outlined
-                      : Icons.sync,
-                ),
-                title: const Text('Local / cloud sync'),
-                subtitle: Text(cloudSyncStatus.message),
+    final syncIcon = switch (cloudSyncStatus.kind) {
+      CloudSyncStatusKind.synced => Icons.cloud_done_outlined,
+      CloudSyncStatusKind.offline => Icons.cloud_off_outlined,
+      _ => Icons.sync,
+    };
+    final syncColor = switch (cloudSyncStatus.kind) {
+      CloudSyncStatusKind.synced => colors.success,
+      CloudSyncStatusKind.offline => colors.warning,
+      CloudSyncStatusKind.error => colors.danger,
+      CloudSyncStatusKind.syncing => colors.info,
+      CloudSyncStatusKind.idle => colors.info,
+      CloudSyncStatusKind.localGuest => colors.inkSecondary,
+    };
+    final firebaseIcon = firebaseStatus.isConnected
+        ? Icons.cloud_done_outlined
+        : Icons.cloud_off_outlined;
+    final firebaseColor = switch (firebaseStatus.status) {
+      FirebaseInitializationStatus.connected => colors.success,
+      FirebaseInitializationStatus.configurationRequired => colors.warning,
+      FirebaseInitializationStatus.failed => colors.danger,
+    };
+
+    Future<void> selectTheme(ThemeMode mode) async {
+      if (mode == currentThemeMode) return;
+      lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+      try {
+        final saved = await ref
+            .read(themeModeControllerProvider.notifier)
+            .setThemeMode(mode);
+        if (!saved && context.mounted) {
+          _showThemeSaveError(context);
+        }
+      } on Exception {
+        if (context.mounted) {
+          _showThemeSaveError(context);
+        }
+      }
+    }
+
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.reading,
+      bottomClearance: LockinPageBottomClearance.navigation,
+      header: const LockinPageHeader(title: 'Settings'),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SettingsGroupLabel('Account'),
+          const SizedBox(height: LockinSpacing.space2),
+          SettingsGroup(
+            children: [
+              SettingsRow(
+                key: const ValueKey<String>('settings-row-sync'),
+                icon: syncIcon,
+                iconColor: syncColor,
+                title: 'Local / cloud sync',
+                subtitle: cloudSyncStatus.message,
               ),
-            ),
-            const SizedBox(height: AppConstants.spacing12),
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  firebaseStatus.isConnected
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_off_outlined,
-                  color: firebaseStatus.isConnected
-                      ? colorScheme.secondary
-                      : colorScheme.error,
-                ),
-                title: const Text('Firebase foundation'),
-                subtitle: Text(firebaseStatus.message),
+              const SettingsDivider(hasLeadingIcon: true),
+              SettingsRow(
+                key: const ValueKey<String>('settings-row-firebase'),
+                icon: firebaseIcon,
+                iconColor: firebaseColor,
+                title: 'Firebase foundation',
+                subtitle: firebaseStatus.message,
               ),
-            ),
-            const SizedBox(height: AppConstants.spacing12),
-            const LockinSectionHeading(
-              title: 'Account',
-              eyebrow: 'Lockin cloud',
-            ),
-            Card(
-              child: auth.isAuthenticated
-                  ? ListTile(
-                      leading: Icon(
-                        Icons.account_circle_outlined,
-                        color: colorScheme.secondary,
-                      ),
-                      title: Text(auth.user?.displayName ?? auth.user!.email),
-                      subtitle: const Text('Authenticated account'),
-                      trailing: TextButton(
-                        onPressed: () async {
-                          await ref
-                              .read(authControllerProvider.notifier)
-                              .signOut();
-                        },
-                        child: const Text('Log out'),
-                      ),
-                    )
-                  : ListTile(
-                      leading: Icon(
-                        Icons.offline_bolt_outlined,
-                        color: colorScheme.secondary,
-                      ),
-                      title: const Text('Local mode'),
-                      subtitle: const Text(
-                        'Your tasks and habits stay on this device. No account is required.',
-                      ),
-                      trailing: Wrap(
-                        spacing: AppConstants.spacing4,
-                        children: [
-                          TextButton(
-                            onPressed: () => context.push(RoutePaths.login),
-                            child: const Text('Log in'),
-                          ),
-                          FilledButton(
-                            onPressed: () => context.push(RoutePaths.signUp),
-                            child: const Text('Sign up'),
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-            const SizedBox(height: AppConstants.spacing12),
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  Icons.person_outline,
-                  color: colorScheme.secondary,
-                ),
-                title: const Text('Profile & personalization'),
-                subtitle: const Text(
-                  'Display name, bio, image, goals, and focus preferences',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(RoutePaths.profile),
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing12),
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  Icons.apps_outlined,
-                  color: colorScheme.secondary,
-                ),
-                title: const Text('More Tools'),
-                subtitle: const Text('Study Hub and Money Manager'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(RoutePaths.moreTools),
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing12),
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  Icons.groups_outlined,
-                  color: colorScheme.secondary,
-                ),
-                title: const Text('Accountability groups'),
-                subtitle: const Text(
-                  'Local group members and productivity challenges',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(RoutePaths.accountability),
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing32),
-            const LockinSectionHeading(
-              title: 'Appearance',
-              eyebrow: 'Interface',
-            ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spacing16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Theme', style: textTheme.titleMedium),
-                    const SizedBox(height: AppConstants.spacing4),
-                    Text(
-                      'Choose how Lockin looks to maintain focus in any environment.',
-                      style: textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: AppConstants.spacing16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        segments: const [
-                          ButtonSegment<ThemeMode>(
-                            value: ThemeMode.system,
-                            icon: Icon(Icons.brightness_auto_outlined),
-                            label: Text('System'),
-                          ),
-                          ButtonSegment<ThemeMode>(
-                            value: ThemeMode.light,
-                            icon: Icon(Icons.light_mode_outlined),
-                            label: Text('Light'),
-                          ),
-                          ButtonSegment<ThemeMode>(
-                            value: ThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_outlined),
-                            label: Text('Dark'),
-                          ),
-                        ],
-                        selected: {currentThemeMode},
-                        onSelectionChanged: (Set<ThemeMode> selection) async {
-                          try {
-                            final saved = await ref
-                                .read(themeModeControllerProvider.notifier)
-                                .setThemeMode(selection.first);
-                            if (!saved && context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Could not save the theme preference.',
-                                  ),
-                                ),
-                              );
-                            }
-                          } on Exception {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Could not save the theme preference.',
-                                  ),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing32),
-            const LockinSectionHeading(
-              title: 'Motion & feedback',
-              eyebrow: 'Interaction',
-            ),
-            Card(
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    secondary: const Icon(Icons.vibration),
-                    title: const Text('Meaningful haptics'),
-                    subtitle: const Text(
-                      'Feedback for task and habit completions.',
-                    ),
-                    value: interactions.hapticsEnabled,
-                    onChanged: (enabled) {
-                      lockinHaptic(enabled: enabled, success: true);
-                      ref
-                          .read(interactionPreferencesProvider.notifier)
-                          .setHaptics(enabled);
+              const SettingsDivider(hasLeadingIcon: true),
+              if (auth.isAuthenticated)
+                SettingsRow(
+                  key: const ValueKey<String>('settings-row-account'),
+                  icon: Icons.account_circle_outlined,
+                  title: user?.displayName ?? user!.email,
+                  subtitle: 'Authenticated account',
+                  stackTrailingOnNarrow: true,
+                  trailing: TextButton(
+                    key: const ValueKey<String>('settings-logout'),
+                    onPressed: () async {
+                      lockinHaptic(
+                        enabled: haptics,
+                        kind: LockinHapticKind.light,
+                      );
+                      await ref.read(authControllerProvider.notifier).signOut();
                     },
+                    child: const Text('Log out'),
                   ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.motion_photos_off_outlined),
-                    title: const Text('Reduce motion'),
-                    subtitle: const Text(
-                      'Minimize transitions and celebratory movement.',
+                )
+              else
+                SettingsRow(
+                  key: const ValueKey<String>('settings-row-account'),
+                  icon: Icons.offline_bolt_outlined,
+                  title: 'Local mode',
+                  subtitle: 'Your tasks and habits stay on this device. No account is required.',
+                  stackTrailingOnNarrow: true,
+                  trailing: Wrap(
+                    spacing: LockinSpacing.space2,
+                    runSpacing: LockinSpacing.space2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton(
+                        key: const ValueKey<String>('settings-login'),
+                        onPressed: () {
+                          lockinHaptic(
+                            enabled: haptics,
+                            kind: LockinHapticKind.light,
+                          );
+                          context.push(RoutePaths.login);
+                        },
+                        child: const Text('Log in'),
+                      ),
+                      FilledButton(
+                        key: const ValueKey<String>('settings-signup'),
+                        onPressed: () {
+                          lockinHaptic(
+                            enabled: haptics,
+                            kind: LockinHapticKind.light,
+                          );
+                          context.push(RoutePaths.signUp);
+                        },
+                        child: const Text('Sign up'),
+                      ),
+                    ],
+                  ),
+                ),
+              const SettingsDivider(hasLeadingIcon: true),
+              SettingsRow(
+                key: const ValueKey<String>('settings-row-profile'),
+                icon: Icons.person_outline,
+                title: 'Profile & personalization',
+                subtitle:
+                    'Display name, bio, image, goals, and focus preferences',
+                showChevron: true,
+                onTap: () {
+                  lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+                  context.push(RoutePaths.profile);
+                },
+              ),
+              const SettingsDivider(hasLeadingIcon: true),
+              SettingsRow(
+                key: const ValueKey<String>('settings-row-more-tools'),
+                icon: Icons.apps_outlined,
+                title: 'More Tools',
+                subtitle: 'Study Hub and Money Manager',
+                showChevron: true,
+                onTap: () {
+                  lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+                  context.push(RoutePaths.moreTools);
+                },
+              ),
+              const SettingsDivider(hasLeadingIcon: true),
+              SettingsRow(
+                key: const ValueKey<String>('settings-row-accountability'),
+                icon: Icons.groups_outlined,
+                title: 'Accountability groups',
+                subtitle: 'Local group members and productivity challenges',
+                showChevron: true,
+                onTap: () {
+                  lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+                  context.push(RoutePaths.accountability);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: LockinSpacing.space8),
+          const SettingsGroupLabel('Appearance'),
+          const SizedBox(height: LockinSpacing.space2),
+          SettingsGroup(
+            children: [
+              _ThemeSettings(
+                key: const ValueKey<String>('settings-theme-row'),
+                mode: currentThemeMode,
+                onSelected: selectTheme,
+              ),
+            ],
+          ),
+          const SizedBox(height: LockinSpacing.space8),
+          const SettingsGroupLabel('Motion & feedback'),
+          const SizedBox(height: LockinSpacing.space2),
+          SettingsGroup(
+            children: [
+              SettingsToggleRow(
+                key: const ValueKey<String>('settings-row-haptics'),
+                icon: Icons.vibration,
+                title: 'Meaningful haptics',
+                subtitle: 'Feedback for task and habit completions.',
+                value: interactions.hapticsEnabled,
+                onChanged: (enabled) {
+                  lockinHaptic(enabled: enabled, success: true);
+                  ref
+                      .read(interactionPreferencesProvider.notifier)
+                      .setHaptics(enabled);
+                },
+              ),
+              const SettingsDivider(hasLeadingIcon: true),
+              SettingsToggleRow(
+                key: const ValueKey<String>('settings-row-reduce-motion'),
+                icon: Icons.motion_photos_off_outlined,
+                title: 'Reduce motion',
+                subtitle: 'Minimize transitions and celebratory movement.',
+                value: reduceMotionValue,
+                onChanged: systemReduceMotion
+                    ? null
+                    : (enabled) {
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.selection,
+                        );
+                        ref
+                            .read(interactionPreferencesProvider.notifier)
+                            .setReduceMotion(enabled);
+                      },
+              ),
+            ],
+          ),
+          const SizedBox(height: LockinSpacing.space8),
+          const SettingsGroupLabel('About'),
+          const SizedBox(height: LockinSpacing.space2),
+          const SettingsGroup(
+            children: [
+              SettingsRow(
+                key: ValueKey<String>('settings-row-about'),
+                icon: Icons.info_outline,
+                title: AppConstants.appName,
+                subtitle: 'Version ${AppConstants.appVersion}',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _showThemeSaveError(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Could not save the theme preference.')),
+  );
+}
+
+class _ThemeSettings extends StatelessWidget {
+  const _ThemeSettings({
+    super.key,
+    required this.mode,
+    required this.onSelected,
+  });
+
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: LockinDimensions.settingRowMinHeight,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Theme',
+                    style: typography.bodyL.copyWith(color: colors.ink),
+                  ),
+                  const SizedBox(height: LockinSpacing.space1),
+                  Text(
+                    'Choose how Lockin looks to maintain focus in any environment.',
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
                     ),
-                    value:
-                        interactions.reduceMotion ||
-                        MediaQuery.disableAnimationsOf(context),
-                    onChanged: MediaQuery.disableAnimationsOf(context)
-                        ? null
-                        : (enabled) => ref
-                              .read(interactionPreferencesProvider.notifier)
-                              .setReduceMotion(enabled),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppConstants.spacing32),
-            const LockinSectionHeading(title: 'About', eyebrow: 'Lockin'),
-            Card(
-              child: ListTile(
-                leading: Container(
-                  width: 40.0,
-                  height: 40.0,
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainer,
-                    shape: BoxShape.circle,
+            const SizedBox(height: LockinSpacing.space4),
+            LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                key: const ValueKey<String>('settings-theme-scroll'),
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: constraints.maxWidth,
+                    minHeight: LockinDimensions.touchTarget,
                   ),
-                  child: Icon(
-                    Icons.info_outline,
-                    color: colorScheme.primary,
-                    size: AppConstants.iconMedium,
+                  child: SegmentedButton<ThemeMode>(
+                    key: const ValueKey<String>('settings-theme-control'),
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.system,
+                        icon: Icon(Icons.brightness_auto_outlined),
+                        label: Text('System'),
+                      ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.light,
+                        icon: Icon(Icons.light_mode_outlined),
+                        label: Text('Light'),
+                      ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.dark,
+                        icon: Icon(Icons.dark_mode_outlined),
+                        label: Text('Dark'),
+                      ),
+                    ],
+                    selected: {mode},
+                    onSelectionChanged: (selection) {
+                      if (selection.isEmpty) return;
+                      onSelected(selection.first);
+                    },
                   ),
                 ),
-                title: const Text(AppConstants.appName),
-                subtitle: const Text('Version ${AppConstants.appVersion}'),
               ),
             ),
           ],

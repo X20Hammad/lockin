@@ -1,17 +1,25 @@
-// Shared Lockin surfaces and hierarchy accents for the blue-cyan design system.
+// Shared Quiet Ledger panel, heading, state, and control components.
 
 import 'package:material_ui/material_ui.dart';
 
-import '../constants/app_constants.dart';
-import '../theme/app_colors.dart';
+import '../theme/lockin_colors.dart';
+import '../theme/lockin_dimensions.dart';
+import '../theme/lockin_spacing.dart';
+import '../theme/lockin_typography.dart';
 
-/// A layered Lockin surface with an optional focused glow treatment.
+/// Compact surface radius from FOUNDATIONS.md section 4.7 (`radius8`).
+const double _surfaceRadius = 8;
+
+/// Primary-focus surface border width from COMPONENTS.md section 6.
+const double _emphasisBorderWidth = 1.5;
+
+/// A flat Quiet Ledger surface with an optional ink emphasis border.
 class LockinPanel extends StatelessWidget {
   /// Creates a panel around [child].
   const LockinPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppConstants.spacing16),
+    this.padding = const EdgeInsets.all(LockinSpacing.space5),
     this.accent = false,
   });
 
@@ -21,45 +29,30 @@ class LockinPanel extends StatelessWidget {
   /// Inner spacing.
   final EdgeInsetsGeometry padding;
 
-  /// Adds a restrained blue edge and shadow for high priority content.
+  /// Adds the documented 1.5px ink emphasis border for primary content.
+  ///
+  /// The parameter name is retained for compatibility with existing call
+  /// sites; it no longer applies a coloured accent or shadow.
   final bool accent;
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
-    final colors = dark
-        ? [AppColors.darkSurfaceHighlight, scheme.surfaceContainer]
-        : [AppColors.lightSurfaceHighlight, scheme.surface];
+    final colors = Theme.of(context).extension<LockinColors>()!;
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-        borderRadius: BorderRadius.circular(AppConstants.radius16),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(_surfaceRadius),
         border: Border.all(
-          color: accent
-              ? scheme.primary.withValues(alpha: dark ? 0.55 : 0.3)
-              : scheme.outlineVariant.withValues(alpha: 0.8),
+          color: accent ? colors.ink : colors.border,
+          width: accent ? _emphasisBorderWidth : LockinSpacing.hairline,
         ),
-        boxShadow: accent
-            ? [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: dark ? 0.14 : 0.08),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ]
-            : null,
       ),
       child: Padding(padding: padding, child: child),
     );
   }
 }
 
-/// Compact heading with Lockin's cyan signal mark and optional action.
+/// Typographic heading with optional context label and action.
 class LockinSectionHeading extends StatelessWidget {
   /// Creates a heading for a screen section.
   const LockinSectionHeading({
@@ -73,7 +66,7 @@ class LockinSectionHeading extends StatelessWidget {
   /// Main section title.
   final String title;
 
-  /// Optional small uppercase context label.
+  /// Optional context label rendered after the title.
   final String? eyebrow;
 
   /// Optional action label.
@@ -83,56 +76,53 @@ class LockinSectionHeading extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppConstants.spacing20,
-      AppConstants.spacing24,
-      AppConstants.spacing12,
-      AppConstants.spacing8,
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 3,
-          height: 28,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.secondary,
-            borderRadius: BorderRadius.circular(AppConstants.radius8),
-            boxShadow: [
-              BoxShadow(
-                color: Theme.of(context).colorScheme.secondary
-                    .withValues(alpha: 0.35),
-                blurRadius: 10,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: AppConstants.spacing12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (eyebrow != null)
-                Text(
-                  eyebrow!.toUpperCase(),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.secondary,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        0,
+        LockinSpacing.space8,
+        0,
+        LockinSpacing.space3,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: typography.titleL.copyWith(color: colors.ink),
                   ),
                 ),
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-            ],
+                if (eyebrow != null) ...[
+                  const SizedBox(height: LockinSpacing.space1),
+                  Text(
+                    eyebrow!,
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
-        if (action != null)
-          TextButton(onPressed: onAction, child: Text(action!)),
-      ],
-    ),
-  );
+          if (action != null) ...[
+            const SizedBox(width: LockinSpacing.space2),
+            TextButton(onPressed: onAction, child: Text(action!)),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
-/// Small uppercase descriptor used to establish screen hierarchy.
+/// Small uppercase context descriptor using the approved overline token.
 class LockinEyebrow extends StatelessWidget {
   /// Creates a concise descriptor.
   const LockinEyebrow(this.label, {super.key});
@@ -141,12 +131,137 @@ class LockinEyebrow extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Text(
-    label.toUpperCase(),
-    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: Theme.of(context).colorScheme.secondary,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 1.4,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Text(
+      label.toUpperCase(),
+      style: typography.overline.copyWith(color: colors.inkSecondary),
+    );
+  }
+}
+
+/// Full-page Quiet Ledger empty or error state from COMPONENTS.md section 13.
+class LockinEmptyState extends StatelessWidget {
+  /// Creates a centered empty or error state.
+  const LockinEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.message,
+    this.actionLabel,
+    this.onAction,
+    this.danger = false,
+  });
+
+  /// Outlined state icon.
+  final IconData icon;
+
+  /// Main state heading.
+  final String title;
+
+  /// Optional supporting copy.
+  final String? message;
+
+  /// Optional action button label.
+  final String? actionLabel;
+
+  /// Optional action callback.
+  final VoidCallback? onAction;
+
+  /// Uses the danger token for error icons.
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: LockinDimensions.emptyStateMaxWidth,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: LockinDimensions.iconEmptyState,
+                color: danger ? colors.danger : colors.inkSecondary,
+              ),
+              const SizedBox(height: LockinSpacing.space4),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: typography.titleL.copyWith(color: colors.ink),
+              ),
+              if (message != null) ...[
+                const SizedBox(height: LockinSpacing.space2),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: typography.bodyM.copyWith(color: colors.inkSecondary),
+                ),
+              ],
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: LockinSpacing.space6),
+                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Form subgroup label using the Quiet Ledger title style and header semantics.
+class LockinFormSectionLabel extends StatelessWidget {
+  /// Creates a form subgroup label.
+  const LockinFormSectionLabel(this.text, {super.key});
+
+  /// Label text.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Semantics(
+      header: true,
+      child: Text(text, style: typography.titleL.copyWith(color: colors.ink)),
+    );
+  }
+}
+
+/// Builds a Quiet Ledger single-select chip with shared styling and semantics.
+ChoiceChip lockinChoiceChip({
+  required BuildContext context,
+  Key? key,
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+}) {
+  final colors = Theme.of(context).extension<LockinColors>()!;
+  final typography = Theme.of(context).extension<LockinTypography>()!;
+  return ChoiceChip(
+    key: key,
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onTap(),
+    showCheckmark: false,
+    backgroundColor: colors.canvas,
+    selectedColor: colors.ink,
+    disabledColor: colors.disabledSurface,
+    side: BorderSide(color: colors.borderInteractive),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(_surfaceRadius),
     ),
+    labelStyle: typography.labelM.copyWith(
+      color: selected ? colors.onPrimary : colors.ink,
+    ),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
   );
 }

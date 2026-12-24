@@ -1,6 +1,6 @@
 # Lockin Admin
 
-The Lockin Admin app is a separate Flutter Web application for future administrative tooling. It does not share the mobile app's navigation and does not contain Firebase or real backend integration.
+The Lockin Admin app is a separate Flutter Web application for administrative tooling. It does not share the mobile app's navigation. Admin screens currently use local deterministic demo data and explicit local demo authentication; the app includes the Firebase foundation and a trusted custom-claim read-only Firestore users provider, but it is not yet backed by real Admin sign-in, full Firestore data, or server-side privileged operations.
 
 ## Install and run
 
@@ -42,6 +42,7 @@ admin/lib/
   app.dart
   main.dart
   core/
+    firebase/
     providers/
     router/
     theme/
@@ -106,6 +107,6 @@ The Admin Users route includes a trusted custom-claim check and a read-only Fire
 
 ## Firebase foundation
 
-The Admin app includes Firebase Core, Firestore, Authentication, Analytics, and Storage dependencies plus startup status reporting. Firebase initialization remains configuration-aware and does not claim a live connection when credentials are missing.
+The Admin app includes Firebase Core, Firestore, Authentication, Analytics, and Storage dependencies plus startup status reporting. Firebase initialization remains configuration-aware and does not claim a live connection when credentials are missing. Live Firebase authentication, Firestore reads, and custom-claim access have not been verified with authorized accounts in this environment.
 
-Current demo authentication is unchanged. See `docs/FIREBASE_SETUP.md` and `docs/MODULE_18_IMPLEMENTATION.md` for FlutterFire registration and setup commands.
+Current demo authentication is unchanged. See [Firebase setup](../docs/setup/FIREBASE_SETUP.md), [Module 18 implementation notes](../docs/implementation/MODULE_18_IMPLEMENTATION.md), and [Module 20 implementation notes](../docs/implementation/MODULE_20_IMPLEMENTATION.md) for FlutterFire registration, rules, and current integration boundaries. See the [documentation index](../docs/README.md) for all project docs.

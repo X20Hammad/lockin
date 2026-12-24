@@ -113,13 +113,13 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(savingsGoals);
         await m.createTable(savingsContributions);
         await customStatement(
-          'CREATE INDEX money_transactions_date ON money_transactions (date)',
+          'CREATE INDEX IF NOT EXISTS money_transactions_date ON money_transactions (date)',
         );
         await customStatement(
-          'CREATE INDEX savings_contributions_goal ON savings_contributions (goal_id)',
+          'CREATE INDEX IF NOT EXISTS savings_contributions_goal ON savings_contributions (goal_id)',
         );
       }
-      if (from < 12) {
+      if (from >= 11 && from < 12) {
         await m.addColumn(moneyTransactions, moneyTransactions.currencyCode);
         await m.addColumn(moneyBudgets, moneyBudgets.currencyCode);
         await m.addColumn(savingsGoals, savingsGoals.currencyCode);
@@ -150,7 +150,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> _createFocusIndex() async {
     await customStatement(
-      "CREATE UNIQUE INDEX focus_single_active ON focus_sessions ((1)) WHERE status IN ('running', 'paused')",
+      "CREATE UNIQUE INDEX IF NOT EXISTS focus_single_active ON focus_sessions ((1)) WHERE status IN ('running', 'paused')",
     );
   }
 }

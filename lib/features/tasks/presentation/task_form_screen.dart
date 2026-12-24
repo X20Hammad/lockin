@@ -1,20 +1,26 @@
-// Full-screen create and edit form for one-off tasks.
+// Full-screen Quiet Ledger create and edit form for one-off tasks.
 // ignore_for_file: curly_braces_in_flow_control_structures
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/domain/calendar_date.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
-import '../../../core/providers/today_provider.dart';
 import '../../../core/providers/clock_provider.dart';
+import '../../../core/providers/today_provider.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/utils/date_labels.dart';
 import '../../../core/utils/notification_log.dart';
 import '../../../core/widgets/lockin_components.dart';
-import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../../reminders/application/reminder_providers.dart';
 import '../application/task_form_controller.dart';
@@ -28,7 +34,10 @@ class TaskFormScreen extends ConsumerStatefulWidget {
 
   /// ID of the task being edited.
   final String? taskId;
+
+  /// Optional due date preselected for a new task.
   final CalendarDate? initialDueDate;
+
   @override
   ConsumerState<TaskFormScreen> createState() => _TaskFormScreenState();
 }
@@ -49,6 +58,11 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   TaskItem? _item;
   bool _reminderEnabled = false;
   DateTime? _reminderAt;
+  String _persistedTitle = '';
+  String _persistedNotes = '';
+
+  bool get _hapticsEnabled =>
+      ref.read(interactionPreferencesProvider).hapticsEnabled;
 
   String _formatMinutes(int minutes) {
     final hour = minutes ~/ 60;
@@ -74,11 +88,11 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   }
 
   void _markDirty() {
-    if (mounted) {
-      setState(() {
-        if (_loaded) _dirty = true;
-      });
+    if (!mounted || !_loaded || _dirty) return;
+    if (_title.text == _persistedTitle && _notes.text == _persistedNotes) {
+      return;
     }
+    setState(() => _dirty = true);
   }
 
   Future<void> _load() async {
@@ -103,6 +117,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
               _category = item.commitment.categoryId;
               _reminderEnabled = reminder?.enabled ?? false;
               _reminderAt = reminder?.scheduledAt?.toLocal();
+              _persistedTitle = _title.text;
+              _persistedNotes = _notes.text;
               _dirty = false;
               _loaded = true;
             });
@@ -125,6 +141,11 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     super.dispose();
   }
 
+  Future<void> _handleBack() async {
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.light);
+    if (await _confirmDiscard() && mounted) context.pop();
+  }
+
   Future<bool> _confirmDiscard() async {
     if (!_dirty) return true;
     return await showDialog<bool>(
@@ -138,7 +159,13 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 child: const Text('Keep editing'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(dialog, true),
+                onPressed: () {
+                  lockinHaptic(
+                    enabled: _hapticsEnabled,
+                    kind: LockinHapticKind.selection,
+                  );
+                  Navigator.pop(dialog, true);
+                },
                 child: const Text('Discard'),
               ),
             ],
@@ -195,7 +222,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             ),
           );
       }
-      if (mounted) context.pop();
+      if (mounted) {
+        lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.medium);
+        context.pop();
+      }
     } on Exception catch (error) {
       setState(
         () => _error = error is ValidationException
@@ -210,6 +240,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   }
 
   Future<void> _setReminderEnabled(bool enabled) async {
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
     if (!enabled) {
       setState(() {
         _reminderEnabled = false;
@@ -287,7 +318,90 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     });
   }
 
+  Future<void> _selectDueChip(CalendarDate? date) async {
+    if (_due == date) return;
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    _changeDue(date);
+  }
+
+  Future<void> _pickDueDate(CalendarDate today) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _due == null
+          ? DateTime(today.year, today.month, today.day)
+          : DateTime(_due!.year, _due!.month, _due!.day),
+      firstDate: DateTime(today.year - 1, today.month, today.day),
+      lastDate: DateTime(today.year + 5, today.month, today.day),
+    );
+    if (picked == null) return;
+    final date = CalendarDate.fromDateTime(picked);
+    if (date == _due) return;
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    _changeDue(date);
+  }
+
+  Future<void> _clearDueDate() async {
+    if (_due == null) return;
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    _changeDue(null);
+  }
+
+  Future<void> _pickReminderDate() async {
+    final current = _reminderAt!;
+    final now = ref.read(clockProvider).now().toLocal();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current.isBefore(now)
+          ? DateTime(now.year, now.month, now.day)
+          : current,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (picked == null) return;
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    setState(() {
+      _reminderAt = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        current.hour,
+        current.minute,
+      );
+      _dirty = true;
+    });
+  }
+
+  Future<void> _pickReminderTime() async {
+    final current = _reminderAt!;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (picked == null) return;
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    setState(() {
+      _reminderAt = DateTime(
+        current.year,
+        current.month,
+        current.day,
+        picked.hour,
+        picked.minute,
+      );
+      _dirty = true;
+    });
+  }
+
+  void _removeReminder() {
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    setState(() {
+      _reminderEnabled = false;
+      _reminderAt = null;
+      _dirty = true;
+    });
+  }
+
   Future<void> _delete() async {
+    final colors = Theme.of(context).extension<LockinColors>()!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -301,7 +415,17 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.danger,
+              foregroundColor: colors.onDanger,
+            ),
+            onPressed: () {
+              lockinHaptic(
+                enabled: _hapticsEnabled,
+                kind: LockinHapticKind.selection,
+              );
+              Navigator.pop(dialog, true);
+            },
             child: const Text('Delete'),
           ),
         ],
@@ -333,7 +457,13 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
+            onPressed: () {
+              lockinHaptic(
+                enabled: _hapticsEnabled,
+                kind: LockinHapticKind.selection,
+              );
+              Navigator.pop(dialog, true);
+            },
             child: const Text('Archive'),
           ),
         ],
@@ -352,263 +482,272 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
     if (widget.taskId != null && !_loaded && _error != null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: EmptyState(
+      return LockinPage(
+        contentWidth: LockinPageContentWidth.form,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        appBarTitle: 'Edit task',
+        appBarLeading: IconButton(
+          tooltip: 'Back',
+          onPressed: _handleBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        body: LockinEmptyState(
           icon: Icons.error_outline,
           title: 'Task unavailable',
-          message: _error,
+          message: _error!,
           actionLabel: 'Back to tasks',
-          onAction: () => context.pop(),
+          onAction: _handleBack,
+          danger: true,
         ),
       );
     }
-    if (widget.taskId != null && !_loaded && _error == null)
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+    if (widget.taskId != null && !_loaded && _error == null) {
+      return LockinPage(
+        contentWidth: LockinPageContentWidth.form,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        appBarTitle: 'Edit task',
+        appBarLeading: IconButton(
+          tooltip: 'Back',
+          onPressed: _handleBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        body: const _TaskFormSkeleton(),
       );
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         if (await _confirmDiscard() && context.mounted) context.pop();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const LockinEyebrow('Mission control'),
-              Text(widget.taskId == null ? 'New task' : 'Edit task'),
-            ],
-          ),
-          leading: IconButton(
-            tooltip: 'Back',
-            onPressed: () async {
-              if (await _confirmDiscard() && context.mounted) context.pop();
-            },
-            icon: const Icon(Icons.arrow_back),
-          ),
-          actions: [
-            if (widget.taskId != null)
-              PopupMenuButton<String>(
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'archive',
-                    child: Text('Archive task'),
+      child: LockinPage(
+        contentWidth: LockinPageContentWidth.form,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        appBarTitle: widget.taskId == null ? 'New task' : 'Edit task',
+        appBarLeading: IconButton(
+          tooltip: 'Back',
+          onPressed: _handleBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        appBarActions: [
+          if (widget.taskId != null)
+            PopupMenuButton<String>(
+              tooltip: 'Task actions',
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'archive',
+                  child: Text('Archive task'),
+                ),
+                PopupMenuItem(
+                  value: 'completion',
+                  child: Text(
+                    _item?.isCompleted == true
+                        ? 'Mark as open'
+                        : 'Mark as completed',
                   ),
-                  PopupMenuItem(
-                    value: 'completion',
-                    child: Text(
-                      _item?.isCompleted == true
-                          ? 'Mark as open'
-                          : 'Mark as completed',
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Delete task'),
-                  ),
-                ],
-                onSelected: (value) async {
-                  if (value == 'archive') {
-                    await _archive();
-                  } else if (value == 'delete')
-                    await _delete();
-                  else {
-                    try {
-                      await ref
-                          .read(taskFormControllerProvider.notifier)
-                          .setCompleted(
-                            widget.taskId!,
-                            !(_item?.isCompleted ?? false),
-                          );
-                      await _load();
-                    } on Exception {
-                      if (mounted) {
-                        setState(() => _error = 'Could not update this task.');
-                      }
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete task'),
+                ),
+              ],
+              onSelected: (value) async {
+                if (value == 'archive') {
+                  await _archive();
+                } else if (value == 'delete') {
+                  await _delete();
+                } else {
+                  final willComplete = !(_item?.isCompleted ?? false);
+                  try {
+                    await ref
+                        .read(taskFormControllerProvider.notifier)
+                        .setCompleted(widget.taskId!, willComplete);
+                    lockinHaptic(
+                      enabled: _hapticsEnabled,
+                      success: willComplete,
+                    );
+                    await _load();
+                  } on Exception {
+                    if (mounted) {
+                      setState(() => _error = 'Could not update this task.');
                     }
                   }
-                },
-              ),
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: const Text('Save'),
+                }
+              },
             ),
-          ],
-        ),
-        body: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(AppConstants.spacing24),
-            children: [
-              TextFormField(
-                controller: _title,
-                autofocus: widget.taskId == null,
-                maxLength: 120,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _save(),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'A title is required.'
-                    : value.trim().length > 120
-                    ? 'Use 120 characters or fewer.'
-                    : null,
-                decoration: const InputDecoration(
-                  labelText: 'Task title',
-                  counterText: '',
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Save'),
+          ),
+        ],
+        body: _buildForm(context, today),
+      ),
+    );
+  }
+
+  Widget _buildForm(BuildContext context, CalendarDate today) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final layout = LockinLayout.of(context);
+    final topPadding = layout.windowClass == LockinWindowClass.compact
+        ? LockinSpacing.space4
+        : LockinSpacing.space5;
+    final stacked =
+        MediaQuery.sizeOf(context).width < 420 ||
+        MediaQuery.textScalerOf(context).scale(1) > 1.4;
+
+    final startField = DropdownButtonFormField<int?>(
+      initialValue: _plannedStartMinutes,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Start time'),
+      items: [
+        const DropdownMenuItem<int?>(value: null, child: Text('No time')),
+        for (var minutes = 6 * 60; minutes <= 23 * 60; minutes += 30)
+          DropdownMenuItem<int?>(
+            value: minutes,
+            child: Text(_formatMinutes(minutes)),
+          ),
+      ],
+      onChanged: (value) {
+        if (value == _plannedStartMinutes) return;
+        lockinHaptic(
+          enabled: _hapticsEnabled,
+          kind: LockinHapticKind.selection,
+        );
+        setState(() {
+          _plannedStartMinutes = value;
+          if (value == null) _plannedDurationMinutes = null;
+          _dirty = true;
+        });
+      },
+    );
+    final durationField = DropdownButtonFormField<int?>(
+      initialValue: _plannedDurationMinutes,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Duration'),
+      items: const [
+        DropdownMenuItem<int?>(value: null, child: Text('No duration')),
+        DropdownMenuItem<int?>(value: 30, child: Text('30 min')),
+        DropdownMenuItem<int?>(value: 60, child: Text('1 hour')),
+        DropdownMenuItem<int?>(value: 90, child: Text('1 hr 30 min')),
+        DropdownMenuItem<int?>(value: 120, child: Text('2 hours')),
+      ],
+      onChanged: _plannedStartMinutes == null
+          ? null
+          : (value) {
+              if (value == _plannedDurationMinutes) return;
+              lockinHaptic(
+                enabled: _hapticsEnabled,
+                kind: LockinHapticKind.selection,
+              );
+              setState(() {
+                _plannedDurationMinutes = value;
+                _dirty = true;
+              });
+            },
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _title,
+              autofocus: widget.taskId == null,
+              maxLength: 120,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _save(),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'A title is required.'
+                  : value.trim().length > 120
+                  ? 'Use 120 characters or fewer.'
+                  : null,
+              decoration: const InputDecoration(
+                labelText: 'Task title',
+                counterText: '',
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${_title.text.length}/120',
+                style: typography.bodyS.copyWith(color: colors.inkSecondary),
+              ),
+            ),
+            const SizedBox(height: LockinSpacing.space4),
+            TextField(
+              controller: _notes,
+              minLines: 3,
+              maxLines: 5,
+              decoration: const InputDecoration(labelText: 'Notes (optional)'),
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Due date'),
+            const SizedBox(height: LockinSpacing.space1),
+            Wrap(
+              spacing: LockinSpacing.space2,
+              runSpacing: LockinSpacing.space1,
+              children: [
+                for (final entry in <(String, CalendarDate?)>[
+                  ('Today', today),
+                  ('Tomorrow', today.addDays(1)),
+                  ('Next week', today.addDays(7)),
+                  ('No date', null),
+                ])
+                  lockinChoiceChip(
+                    context: context,
+                    label: entry.$1,
+                    selected: _due == entry.$2,
+                    onTap: () => _selectDueChip(entry.$2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: LockinSpacing.space2),
+            Wrap(
+              spacing: LockinSpacing.space2,
+              runSpacing: LockinSpacing.space1,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  _due == null ? 'No due date' : dateLabel(_due!, today),
+                  style: typography.bodyM.copyWith(color: colors.ink),
                 ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '${_title.text.length}/120',
-                  style: Theme.of(context).textTheme.bodySmall,
+                if (_due != null)
+                  IconButton(
+                    tooltip: 'Clear due date',
+                    onPressed: _clearDueDate,
+                    icon: const Icon(Icons.clear),
+                  ),
+                OutlinedButton(
+                  onPressed: () => _pickDueDate(today),
+                  child: const Text('Pick a date'),
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _notes,
-                minLines: 2,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text('Due date', style: Theme.of(context).textTheme.titleMedium),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in <(String, CalendarDate?)>[
-                    ('Today', today),
-                    ('Tomorrow', today.addDays(1)),
-                    ('Next week', today.addDays(7)),
-                    ('No date', null),
-                  ])
-                    ChoiceChip(
-                      label: Text(entry.$1),
-                      selected: _due == entry.$2,
-                      onSelected: (_) => _changeDue(entry.$2),
-                    ),
-                ],
-              ),
+              ],
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Time block (optional)'),
+            const SizedBox(height: LockinSpacing.space1),
+            if (stacked) ...[
+              startField,
+              const SizedBox(height: LockinSpacing.space4),
+              durationField,
+            ] else
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      _due == null ? 'No due date' : dateLabel(_due!, today),
-                    ),
-                  ),
-                  if (_due != null)
-                    IconButton(
-                      tooltip: 'Clear due date',
-                      onPressed: () => _changeDue(null),
-                      icon: const Icon(Icons.clear),
-                    ),
-                  OutlinedButton(
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _due == null
-                            ? DateTime(today.year, today.month, today.day)
-                            : DateTime(_due!.year, _due!.month, _due!.day),
-                        firstDate: DateTime(
-                          today.year - 1,
-                          today.month,
-                          today.day,
-                        ),
-                        lastDate: DateTime(
-                          today.year + 5,
-                          today.month,
-                          today.day,
-                        ),
-                      );
-                      if (picked != null)
-                        _changeDue(CalendarDate.fromDateTime(picked));
-                    },
-                    child: const Text('Pick a date'),
-                  ),
+                  Expanded(child: startField),
+                  const SizedBox(width: LockinSpacing.space2),
+                  Expanded(child: durationField),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Time block (optional)',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<int?>(
-                      initialValue: _plannedStartMinutes,
-                      decoration: const InputDecoration(
-                        labelText: 'Start time',
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('No time'),
-                        ),
-                        for (
-                          var minutes = 6 * 60;
-                          minutes <= 23 * 60;
-                          minutes += 30
-                        )
-                          DropdownMenuItem<int?>(
-                            value: minutes,
-                            child: Text(_formatMinutes(minutes)),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        setState(() {
-                          _plannedStartMinutes = value;
-                          if (value == null) _plannedDurationMinutes = null;
-                        });
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DropdownButtonFormField<int?>(
-                      initialValue: _plannedDurationMinutes,
-                      decoration: const InputDecoration(labelText: 'Duration'),
-                      items: const [
-                        DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('No duration'),
-                        ),
-                        DropdownMenuItem<int?>(
-                          value: 30,
-                          child: Text('30 min'),
-                        ),
-                        DropdownMenuItem<int?>(
-                          value: 60,
-                          child: Text('1 hour'),
-                        ),
-                        DropdownMenuItem<int?>(
-                          value: 90,
-                          child: Text('1 hr 30 min'),
-                        ),
-                        DropdownMenuItem<int?>(
-                          value: 120,
-                          child: Text('2 hours'),
-                        ),
-                      ],
-                      onChanged: _plannedStartMinutes == null
-                          ? null
-                          : (value) =>
-                                setState(() => _plannedDurationMinutes = value),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Text('Priority', style: Theme.of(context).textTheme.titleMedium),
-              SegmentedButton<Priority>(
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Priority'),
+            const SizedBox(height: LockinSpacing.space1),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<Priority>(
                 segments: const [
                   ButtonSegment(value: Priority.none, label: Text('None')),
                   ButtonSegment(value: Priority.low, label: Text('Low')),
@@ -616,125 +755,159 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   ButtonSegment(value: Priority.high, label: Text('High')),
                 ],
                 selected: {_priority},
-                onSelectionChanged: (value) => setState(() {
-                  _priority = value.first;
-                  _dirty = true;
-                }),
+                onSelectionChanged: (value) {
+                  final next = value.first;
+                  if (next == _priority) return;
+                  lockinHaptic(
+                    enabled: _hapticsEnabled,
+                    kind: LockinHapticKind.selection,
+                  );
+                  setState(() {
+                    _priority = next;
+                    _dirty = true;
+                  });
+                },
               ),
-              const SizedBox(height: 24),
-              Text('Category', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              CategoryPicker(
-                selectedId: _category,
-                onSelected: (value) => setState(() {
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Category'),
+            const SizedBox(height: LockinSpacing.space1),
+            CategoryPicker(
+              selectedId: _category,
+              onSelected: (value) {
+                if (value == _category) return;
+                lockinHaptic(
+                  enabled: _hapticsEnabled,
+                  kind: LockinHapticKind.selection,
+                );
+                setState(() {
                   _category = value;
                   _dirty = true;
-                }),
+                });
+              },
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Task reminder'),
+              subtitle: Text(
+                _reminderEnabled && _reminderAt != null
+                    ? 'Remind me on ${MaterialLocalizations.of(context).formatMediumDate(_reminderAt!)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_reminderAt!))}'
+                    : 'Get one local notification for this task.',
               ),
-              const SizedBox(height: 20),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Task reminder'),
-                subtitle: Text(
-                  _reminderEnabled && _reminderAt != null
-                      ? 'Remind me on ${MaterialLocalizations.of(context).formatMediumDate(_reminderAt!)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_reminderAt!))}'
-                      : 'Get one local notification for this task.',
-                ),
-                value: _reminderEnabled,
-                onChanged: _saving ? null : _setReminderEnabled,
+              value: _reminderEnabled,
+              onChanged: _saving ? null : _setReminderEnabled,
+            ),
+            if (_reminderEnabled && _reminderAt != null) ...[
+              Text(
+                'The reminder date follows changes to the task due date. Adjust it here if needed.',
+                style: typography.bodyS.copyWith(color: colors.inkSecondary),
               ),
-              if (_reminderEnabled && _reminderAt != null) ...[
-                const Text(
-                  'The reminder date follows changes to the task due date. Adjust it here if needed.',
+              const SizedBox(height: LockinSpacing.space2),
+              Wrap(
+                spacing: LockinSpacing.space2,
+                runSpacing: LockinSpacing.space2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _pickReminderDate,
+                    icon: const Icon(
+                      Icons.calendar_today,
+                      size: LockinDimensions.iconControl,
+                    ),
+                    label: const Text('Reminder date'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _pickReminderTime,
+                    child: const Text('Time'),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove reminder',
+                    onPressed: _removeReminder,
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              ),
+              if (_due != null &&
+                  (_reminderAt!.year != _due!.year ||
+                      _reminderAt!.month != _due!.month ||
+                      _reminderAt!.day != _due!.day))
+                Padding(
+                  padding: const EdgeInsets.only(top: LockinSpacing.space2),
+                  child: Text(
+                    'The reminder date differs from the task due date.',
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
                 ),
-                Row(
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: LockinSpacing.space4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: LockinDimensions.iconControl,
+                      color: colors.danger,
+                    ),
+                    const SizedBox(width: LockinSpacing.space2),
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final now = ref.read(clockProvider).now().toLocal();
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _reminderAt!.isBefore(now)
-                                ? DateTime(now.year, now.month, now.day)
-                                : _reminderAt!,
-                            firstDate: DateTime(now.year, now.month, now.day),
-                            lastDate: DateTime(now.year + 5),
-                          );
-                          if (picked != null)
-                            setState(() {
-                              _reminderAt = DateTime(
-                                picked.year,
-                                picked.month,
-                                picked.day,
-                                _reminderAt!.hour,
-                                _reminderAt!.minute,
-                              );
-                              _dirty = true;
-                            });
-                        },
-                        icon: const Icon(Icons.calendar_today),
-                        label: const Text('Reminder date'),
+                      child: Text(
+                        _error!,
+                        style: typography.bodyM.copyWith(color: colors.danger),
                       ),
-                    ),
-                    OutlinedButton(
-                      onPressed: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay.fromDateTime(_reminderAt!),
-                        );
-                        if (picked != null)
-                          setState(() {
-                            _reminderAt = DateTime(
-                              _reminderAt!.year,
-                              _reminderAt!.month,
-                              _reminderAt!.day,
-                              picked.hour,
-                              picked.minute,
-                            );
-                            _dirty = true;
-                          });
-                      },
-                      child: const Text('Time'),
-                    ),
-                    IconButton(
-                      tooltip: 'Remove reminder',
-                      onPressed: () => setState(() {
-                        _reminderEnabled = false;
-                        _reminderAt = null;
-                        _dirty = true;
-                      }),
-                      icon: const Icon(Icons.delete_outline),
                     ),
                   ],
                 ),
-                if (_due != null &&
-                    (_reminderAt!.year != _due!.year ||
-                        _reminderAt!.month != _due!.month ||
-                        _reminderAt!.day != _due!.day))
-                  const Text(
-                    'The reminder date differs from the task due date.',
-                  ),
-              ],
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save task'),
               ),
-            ],
-          ),
+            const SizedBox(height: LockinSpacing.space8),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save task'),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _TaskFormSkeleton extends StatelessWidget {
+  const _TaskFormSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: LockinSpacing.space4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LockinSkeleton(height: 14, width: 90),
+        SizedBox(height: LockinSpacing.space2),
+        LockinSkeleton(height: 48),
+        SizedBox(height: LockinSpacing.space4),
+        LockinSkeleton(height: 14, width: 120),
+        SizedBox(height: LockinSpacing.space2),
+        LockinSkeleton(height: 96),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 100),
+        SizedBox(height: LockinSpacing.space3),
+        Row(
+          children: [
+            LockinSkeleton(height: 32, width: 64),
+            SizedBox(width: LockinSpacing.space2),
+            LockinSkeleton(height: 32, width: 88),
+            SizedBox(width: LockinSpacing.space2),
+            LockinSkeleton(height: 32, width: 84),
+          ],
+        ),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 120),
+        SizedBox(height: LockinSpacing.space3),
+        LockinSkeleton(height: 48),
+      ],
+    ),
+  );
 }

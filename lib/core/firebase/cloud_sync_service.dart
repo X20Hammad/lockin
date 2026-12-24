@@ -12,6 +12,7 @@ import 'package:drift/drift.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/profile/domain/lockin_profile.dart';
+import 'firebase_status.dart';
 import '../database/app_database.dart';
 import '../domain/calendar_date.dart';
 import '../domain/commitment.dart';
@@ -58,9 +59,12 @@ final class CloudSyncStatusController extends Notifier<CloudSyncStatus> {
 
   @override
   CloudSyncStatus build() {
-    final service = ref.watch(cloudSyncServiceProvider);
+    final firebase = ref.watch(firebaseStatusProvider);
     final auth = ref.watch(authControllerProvider);
-    if (!auth.isAuthenticated) return CloudSyncStatus.guest;
+    if (!firebase.isConnected || !auth.isAuthenticated) {
+      return CloudSyncStatus.guest;
+    }
+    final service = ref.watch(cloudSyncServiceProvider);
     _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((
       user,
     ) {
@@ -81,14 +85,17 @@ final class CloudSyncStatusController extends Notifier<CloudSyncStatus> {
     unawaited(syncNow());
     ref.onDispose(() {
       _connectivitySubscription?.cancel();
+      _connectivitySubscription = null;
       _authSubscription?.cancel();
+      _authSubscription = null;
     });
     return CloudSyncStatus.syncing;
   }
 
   Future<void> syncNow() async {
+    final firebase = ref.read(firebaseStatusProvider);
     final auth = ref.read(authControllerProvider);
-    if (!auth.isAuthenticated) {
+    if (!firebase.isConnected || !auth.isAuthenticated) {
       state = CloudSyncStatus.guest;
       return;
     }
@@ -111,25 +118,18 @@ final class CloudSyncStatusController extends Notifier<CloudSyncStatus> {
 }
 
 final cloudSyncServiceProvider = Provider<CloudSyncService>((ref) {
-  final service = CloudSyncService(
-    firestore: FirebaseFirestore.instance,
-    analytics: FirebaseAnalytics.instance,
+  return CloudSyncService(
     database: ref.watch(appDatabaseProvider),
     preferences: ref.watch(sharedPreferencesProvider),
   );
-  return service;
 });
 
 final class CloudSyncService {
-  CloudSyncService({
-    required this.firestore,
-    required this.analytics,
-    required this.database,
-    required this.preferences,
-  });
+  CloudSyncService({required this.database, required this.preferences});
 
-  final FirebaseFirestore firestore;
-  final FirebaseAnalytics analytics;
+  // Resolved lazily so startup never requires an initialized Firebase app.
+  late final FirebaseFirestore firestore = FirebaseFirestore.instance;
+  late final FirebaseAnalytics analytics = FirebaseAnalytics.instance;
   final AppDatabase database;
   final SharedPreferences preferences;
 

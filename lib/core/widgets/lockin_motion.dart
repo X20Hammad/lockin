@@ -8,12 +8,24 @@ import '../constants/app_constants.dart';
 Duration lockinAnimationDuration(BuildContext context, Duration duration) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 
-Future<void> lockinHaptic({required bool enabled, bool success = false}) async {
+/// Haptic strength used by [lockinHaptic] for meaningful interactions.
+enum LockinHapticKind { selection, light, medium }
+
+Future<void> lockinHaptic({
+  required bool enabled,
+  bool success = false,
+  LockinHapticKind? kind,
+}) async {
   if (!enabled) return;
-  if (success) {
-    await HapticFeedback.mediumImpact();
-  } else {
-    await HapticFeedback.selectionClick();
+  final resolved =
+      kind ?? (success ? LockinHapticKind.medium : LockinHapticKind.selection);
+  switch (resolved) {
+    case LockinHapticKind.selection:
+      await HapticFeedback.selectionClick();
+    case LockinHapticKind.light:
+      await HapticFeedback.lightImpact();
+    case LockinHapticKind.medium:
+      await HapticFeedback.mediumImpact();
   }
 }
 

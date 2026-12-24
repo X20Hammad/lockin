@@ -1,23 +1,27 @@
-// Label for a grouped task section.
+// Quiet Ledger overline label for a grouped task section.
 
 import 'package:material_ui/material_ui.dart';
 
-/// Displays a named task group section.
+import '../../../../core/theme/lockin_spacing.dart';
+import '../../../../core/widgets/lockin_components.dart';
+
+/// Displays a due-date group section heading.
 class TaskSectionHeader extends StatelessWidget {
   /// Creates a section heading.
-  const TaskSectionHeader(this.title, {super.key});
+  const TaskSectionHeader(this.title, {super.key, this.first = false});
 
   /// Section heading.
   final String title;
+
+  /// Whether this is the first group after the filter bar.
+  final bool first;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-    child: Text(
-      title,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
+    padding: EdgeInsets.only(
+      top: first ? 0 : LockinSpacing.space6,
+      bottom: LockinSpacing.space2,
     ),
+    child: Semantics(header: true, child: LockinEyebrow(title)),
   );
 }

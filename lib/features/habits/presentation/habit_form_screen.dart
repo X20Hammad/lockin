@@ -1,20 +1,27 @@
-// Create, edit, and inspect recurring habits and their consistency details.
+// Full-screen Quiet Ledger create, edit, and details form for recurring habits.
+// ignore_for_file: curly_braces_in_flow_control_structures
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/domain/calendar_date.dart';
 import '../../../core/domain/enums.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/domain/recurrence.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/utils/notification_log.dart';
-import '../../reminders/application/reminder_providers.dart';
-import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../../categories/presentation/category_picker.dart';
+import '../../reminders/application/reminder_providers.dart';
 import '../application/habit_form_controller.dart';
 import '../application/habits_providers.dart';
 import '../domain/habit_item.dart';
@@ -44,12 +51,17 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
   Set<int> _weekdays = {1, 2, 3, 4, 5};
   HabitItem? _item;
   String? _error;
-  bool _loading = false;
   bool _saving = false;
   bool _dirty = false;
+  bool _loaded = false;
   bool _reminderEnabled = false;
   bool _removeReminder = false;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 9, minute: 0);
+  String _persistedTitle = '';
+  String _persistedNotes = '';
+
+  bool get _hapticsEnabled =>
+      ref.read(interactionPreferencesProvider).hapticsEnabled;
 
   @override
   void initState() {
@@ -59,17 +71,26 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     _target = TextEditingController(text: '1')..addListener(_markDirty);
     _frequency = TextEditingController(text: '3')..addListener(_markDirty);
     _start = ref.read(todayProvider);
+    _loaded = widget.habitId == null;
     if (widget.habitId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     }
   }
 
   void _markDirty() {
-    if (mounted && !_loading) setState(() => _dirty = true);
+    if (!mounted || !_loaded || _dirty) return;
+    if (_title.text == _persistedTitle && _notes.text == _persistedNotes) {
+      return;
+    }
+    setState(() => _dirty = true);
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (widget.habitId == null) return;
+    if (mounted && _error != null) {
+      setState(() => _error = null);
+    }
+    ref.invalidate(habitDetailsProvider(widget.habitId!));
     try {
       final item = await ref.read(habitDetailsProvider(widget.habitId!).future);
       final reminder = await ref
@@ -77,10 +98,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
           .getForCommitment(widget.habitId!);
       if (!mounted) return;
       if (item == null) {
-        setState(() {
-          _loading = false;
-          _error = 'This habit is unavailable.';
-        });
+        setState(() => _error = 'This habit is unavailable.');
         return;
       }
       setState(() {
@@ -102,15 +120,14 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
             minute: reminder.minute!,
           );
         }
-        _loading = false;
+        _persistedTitle = _title.text;
+        _persistedNotes = _notes.text;
+        _loaded = true;
         _dirty = false;
       });
     } on Exception {
       if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = 'Could not load this habit.';
-        });
+        setState(() => _error = 'Could not load this habit.');
       }
     }
   }
@@ -206,7 +223,10 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
           );
         }
       }
-      if (mounted) context.pop();
+      if (mounted) {
+        lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.medium);
+        context.pop();
+      }
     } on ValidationException catch (error) {
       setState(() => _error = error.message);
     } on Exception catch (_) {
@@ -220,6 +240,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
   }
 
   Future<void> _setReminderEnabled(bool enabled) async {
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
     if (!enabled) {
       setState(() {
         _reminderEnabled = false;
@@ -278,29 +299,55 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     });
   }
 
-  Future<void> _confirmDiscard() async {
-    if (!_dirty) {
-      context.pop();
-      return;
-    }
-    final discard = await showDialog<bool>(
+  Future<void> _pickStartDate(CalendarDate today) async {
+    final current = _start ?? today;
+    final selected = await showDatePicker(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your unsaved habit changes will be lost.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Keep editing'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+      initialDate: DateTime(current.year, current.month, current.day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(today.year + 5),
     );
-    if (discard == true && mounted) context.pop();
+    if (selected == null) return;
+    final date = CalendarDate.fromDateTime(selected);
+    if (date == _start) return;
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.selection);
+    setState(() {
+      _start = date;
+      _dirty = true;
+    });
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_dirty) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Discard changes?'),
+            content: const Text('Your unsaved habit changes will be lost.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Keep editing'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  lockinHaptic(
+                    enabled: _hapticsEnabled,
+                    kind: LockinHapticKind.selection,
+                  );
+                  Navigator.pop(dialog, true);
+                },
+                child: const Text('Discard'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _handleBack() async {
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.light);
+    if (await _confirmDiscard() && mounted) context.pop();
   }
 
   Future<void> _destructiveAction(bool archive) async {
@@ -312,20 +359,35 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         : 'This habit and its completion history will be deleted.';
     final yes = await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(archive ? 'Archive' : 'Delete'),
-          ),
-        ],
-      ),
+      builder: (dialog) {
+        final colors = Theme.of(dialog).extension<LockinColors>()!;
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: archive
+                  ? null
+                  : FilledButton.styleFrom(
+                      backgroundColor: colors.danger,
+                      foregroundColor: colors.onDanger,
+                    ),
+              onPressed: () {
+                lockinHaptic(
+                  enabled: _hapticsEnabled,
+                  kind: LockinHapticKind.selection,
+                );
+                Navigator.pop(dialog, true);
+              },
+              child: Text(archive ? 'Archive' : 'Delete'),
+            ),
+          ],
+        );
+      },
     );
     if (yes == true) {
       try {
@@ -349,38 +411,51 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (widget.habitId != null &&
-        !_loading &&
-        _item == null &&
-        _error != null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: EmptyState(
+    final today = ref.watch(todayProvider);
+    final pageTitle = widget.habitId == null ? 'New habit' : 'Habit details';
+    final backButton = IconButton(
+      tooltip: 'Back',
+      onPressed: _handleBack,
+      icon: const Icon(Icons.arrow_back),
+    );
+    if (widget.habitId != null && !_loaded && _error != null) {
+      final unavailable = _error == 'This habit is unavailable.';
+      return LockinPage(
+        contentWidth: LockinPageContentWidth.form,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        appBarTitle: pageTitle,
+        appBarLeading: backButton,
+        body: LockinEmptyState(
           icon: Icons.error_outline,
-          title: _error == 'This habit is unavailable.'
-              ? 'Habit unavailable'
-              : 'Could not load habit',
-          message: _error,
-          actionLabel: _error == 'This habit is unavailable.'
-              ? 'Back to habits'
-              : 'Try again',
+          title: unavailable ? 'Habit unavailable' : 'Could not load habit',
+          message: _error!,
+          actionLabel: unavailable ? 'Back to habits' : 'Try again',
           onAction: () {
-            if (_error == 'This habit is unavailable.') {
+            lockinHaptic(
+              enabled: _hapticsEnabled,
+              kind: unavailable
+                  ? LockinHapticKind.light
+                  : LockinHapticKind.selection,
+            );
+            if (unavailable) {
               context.pop();
             } else {
               _load();
             }
           },
+          danger: true,
         ),
       );
     }
-    final today = ref.watch(todayProvider);
+    if (widget.habitId != null && !_loaded && _error == null) {
+      return LockinPage(
+        contentWidth: LockinPageContentWidth.form,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        appBarTitle: pageTitle,
+        appBarLeading: backButton,
+        body: const _HabitFormSkeleton(),
+      );
+    }
     final streak = _item == null
         ? null
         : calculateHabitStreak(
@@ -391,94 +466,118 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
-        if (!didPop) await _confirmDiscard();
+        if (didPop) return;
+        if (await _confirmDiscard() && context.mounted) context.pop();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const LockinEyebrow('Consistency system'),
-              Text(widget.habitId == null ? 'New habit' : 'Habit details'),
-            ],
-          ),
-          leading: IconButton(
-            tooltip: 'Back',
-            onPressed: _confirmDiscard,
-            icon: const Icon(Icons.arrow_back),
-          ),
-          actions: [
-            if (_item != null)
-              PopupMenuButton<String>(
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'archive', child: Text('Archive')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
-                onSelected: (value) => _destructiveAction(value == 'archive'),
-              ),
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: const Text('Save'),
+      child: LockinPage(
+        contentWidth: LockinPageContentWidth.form,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        appBarTitle: pageTitle,
+        appBarLeading: backButton,
+        appBarActions: [
+          if (_item != null)
+            PopupMenuButton<String>(
+              tooltip: 'Habit actions',
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'archive', child: Text('Archive')),
+                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+              onSelected: (value) => _destructiveAction(value == 'archive'),
             ),
-          ],
-        ),
-        body: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(AppConstants.spacing24),
-            children: [
-              TextFormField(
-                controller: _title,
-                autofocus: widget.habitId == null,
-                maxLength: 120,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'A habit name is required.'
-                    : value.trim().length > 120
-                    ? 'Use 120 characters or fewer.'
-                    : null,
-                decoration: const InputDecoration(labelText: 'Habit name'),
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Save'),
+          ),
+        ],
+        body: _buildForm(context, today, streak),
+      ),
+    );
+  }
+
+  Widget _buildForm(
+    BuildContext context,
+    CalendarDate today,
+    HabitStreak? streak,
+  ) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final layout = LockinLayout.of(context);
+    final topPadding = layout.windowClass == LockinWindowClass.compact
+        ? LockinSpacing.space4
+        : LockinSpacing.space5;
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _title,
+              autofocus: widget.habitId == null,
+              maxLength: 120,
+              textInputAction: TextInputAction.next,
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'A habit name is required.'
+                  : value.trim().length > 120
+                  ? 'Use 120 characters or fewer.'
+                  : null,
+              decoration: const InputDecoration(labelText: 'Habit name'),
+            ),
+            const SizedBox(height: LockinSpacing.space4),
+            TextField(
+              controller: _notes,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: 'Notes (optional)'),
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Start date'),
+            const SizedBox(height: LockinSpacing.space1),
+            Material(
+              color: colors.inputBackground,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: colors.inputBorder),
               ),
-              TextField(
-                controller: _notes,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  border: OutlineInputBorder(),
+              child: InkWell(
+                onTap: () => _pickStartDate(today),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: LockinDimensions.fieldHeight,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: LockinSpacing.space3,
+                      vertical: LockinSpacing.space3,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _start!.format(),
+                            style: typography.bodyL.copyWith(color: colors.ink),
+                          ),
+                        ),
+                        const SizedBox(width: LockinSpacing.space2),
+                        Icon(
+                          Icons.calendar_today,
+                          size: LockinDimensions.iconControl,
+                          color: colors.inkSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
-              Text(
-                'Start date',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_start!.format()),
-                trailing: const Icon(Icons.calendar_today),
-                onTap: () async {
-                  final selected = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime(
-                      _start!.year,
-                      _start!.month,
-                      _start!.day,
-                    ),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(today.year + 5),
-                  );
-                  if (selected != null) {
-                    setState(() {
-                      _start = CalendarDate.fromDateTime(selected);
-                      _dirty = true;
-                    });
-                  }
-                },
-              ),
-              Text('Schedule', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              SegmentedButton<RecurrenceType>(
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Schedule'),
+            const SizedBox(height: LockinSpacing.space1),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<RecurrenceType>(
                 segments: const [
                   ButtonSegment(
                     value: RecurrenceType.daily,
@@ -498,76 +597,88 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                   ),
                 ],
                 selected: {_type},
-                onSelectionChanged: (selection) => setState(() {
-                  _type = selection.first;
-                  _dirty = true;
-                }),
+                onSelectionChanged: (selection) {
+                  final next = selection.first;
+                  if (next == _type) return;
+                  lockinHaptic(
+                    enabled: _hapticsEnabled,
+                    kind: LockinHapticKind.selection,
+                  );
+                  setState(() {
+                    _type = next;
+                    _dirty = true;
+                  });
+                },
               ),
-              if (_type == RecurrenceType.weekdays)
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    for (var day = 1; day <= 7; day++)
-                      FilterChip(
-                        label: Text(
-                          const [
-                            '',
-                            'Mon',
-                            'Tue',
-                            'Wed',
-                            'Thu',
-                            'Fri',
-                            'Sat',
-                            'Sun',
-                          ][day],
-                        ),
-                        selected: _weekdays.contains(day),
-                        onSelected: (enabled) => setState(() {
-                          enabled ? _weekdays.add(day) : _weekdays.remove(day);
-                          _dirty = true;
-                        }),
-                      ),
-                  ],
-                ),
-              if (_type == RecurrenceType.timesPerWeek ||
-                  _type == RecurrenceType.everyNDays)
-                TextFormField(
-                  controller: _frequency,
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    final n = int.tryParse(value ?? '');
-                    if (n == null) return 'Enter a number.';
-                    if (_type == RecurrenceType.timesPerWeek &&
-                        (n < 1 || n > 7)) {
-                      return 'Choose between 1 and 7 times.';
-                    }
-                    if (_type == RecurrenceType.everyNDays && n < 2) {
-                      return 'Choose at least 2 days.';
-                    }
-                    return null;
-                  },
-                  decoration: InputDecoration(
-                    labelText: _type == RecurrenceType.timesPerWeek
-                        ? 'Times per week (1–7)'
-                        : 'Days between (minimum 2)',
-                  ),
-                ),
+            ),
+            if (_type == RecurrenceType.weekdays) ...[
+              const SizedBox(height: LockinSpacing.space4),
+              Wrap(
+                spacing: LockinSpacing.space2,
+                runSpacing: LockinSpacing.space1,
+                children: [
+                  for (var day = 1; day <= 7; day++)
+                    _weekdayChip(
+                      day,
+                      const [
+                        '',
+                        'Mon',
+                        'Tue',
+                        'Wed',
+                        'Thu',
+                        'Fri',
+                        'Sat',
+                        'Sun',
+                      ][day],
+                    ),
+                ],
+              ),
+            ],
+            if (_type == RecurrenceType.timesPerWeek ||
+                _type == RecurrenceType.everyNDays) ...[
+              const SizedBox(height: LockinSpacing.space4),
               TextFormField(
-                controller: _target,
+                controller: _frequency,
                 keyboardType: TextInputType.number,
                 validator: (value) {
                   final n = int.tryParse(value ?? '');
-                  return n == null || n < 1
-                      ? 'Daily target must be at least 1.'
-                      : null;
+                  if (n == null) return 'Enter a number.';
+                  if (_type == RecurrenceType.timesPerWeek &&
+                      (n < 1 || n > 7)) {
+                    return 'Choose between 1 and 7 times.';
+                  }
+                  if (_type == RecurrenceType.everyNDays && n < 2) {
+                    return 'Choose at least 2 days.';
+                  }
+                  return null;
                 },
-                decoration: const InputDecoration(
-                  labelText: 'Daily target count',
+                decoration: InputDecoration(
+                  labelText: _type == RecurrenceType.timesPerWeek
+                      ? 'Times per week (1–7)'
+                      : 'Days between (minimum 2)',
                 ),
               ),
-              const SizedBox(height: 16),
-              Text('Priority', style: Theme.of(context).textTheme.titleMedium),
-              SegmentedButton<Priority>(
+            ],
+            const SizedBox(height: LockinSpacing.space4),
+            TextFormField(
+              controller: _target,
+              keyboardType: TextInputType.number,
+              validator: (value) {
+                final n = int.tryParse(value ?? '');
+                return n == null || n < 1
+                    ? 'Daily target must be at least 1.'
+                    : null;
+              },
+              decoration: const InputDecoration(
+                labelText: 'Daily target count',
+              ),
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Priority'),
+            const SizedBox(height: LockinSpacing.space1),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<Priority>(
                 segments: const [
                   ButtonSegment(value: Priority.none, label: Text('None')),
                   ButtonSegment(value: Priority.low, label: Text('Low')),
@@ -575,121 +686,254 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                   ButtonSegment(value: Priority.high, label: Text('High')),
                 ],
                 selected: {_priority},
-                onSelectionChanged: (value) => setState(() {
-                  _priority = value.first;
-                  _dirty = true;
-                }),
+                onSelectionChanged: (value) {
+                  final next = value.first;
+                  if (next == _priority) return;
+                  lockinHaptic(
+                    enabled: _hapticsEnabled,
+                    kind: LockinHapticKind.selection,
+                  );
+                  setState(() {
+                    _priority = next;
+                    _dirty = true;
+                  });
+                },
               ),
-              const SizedBox(height: 16),
-              Text('Category', style: Theme.of(context).textTheme.titleMedium),
-              CategoryPicker(
-                selectedId: _categoryId,
-                onSelected: (value) => setState(() {
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            const LockinFormSectionLabel('Category'),
+            const SizedBox(height: LockinSpacing.space1),
+            CategoryPicker(
+              selectedId: _categoryId,
+              onSelected: (value) {
+                if (value == _categoryId) return;
+                lockinHaptic(
+                  enabled: _hapticsEnabled,
+                  kind: LockinHapticKind.selection,
+                );
+                setState(() {
                   _categoryId = value;
                   _dirty = true;
-                }),
+                });
+              },
+            ),
+            const SizedBox(height: LockinSpacing.space8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Habit reminder'),
+              subtitle: Text(
+                'Remind me at ${_reminderTime.format(context)} on scheduled days.',
               ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Habit reminder'),
-                subtitle: Text(
-                  'Remind me at ${_reminderTime.format(context)} on scheduled days.',
-                ),
-                value: _reminderEnabled,
-                onChanged: _saving ? null : _setReminderEnabled,
-              ),
-              if (_reminderEnabled)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final time = await showTimePicker(
-                            context: context,
-                            initialTime: _reminderTime,
-                          );
-                          if (time != null) {
-                            setState(() {
-                              _reminderTime = time;
-                              _dirty = true;
-                            });
-                          }
-                        },
-                        icon: const Icon(Icons.schedule),
-                        label: const Text('Change reminder time'),
-                      ),
+              value: _reminderEnabled,
+              onChanged: _saving ? null : _setReminderEnabled,
+            ),
+            if (_reminderEnabled) ...[
+              const SizedBox(height: LockinSpacing.space2),
+              Wrap(
+                spacing: LockinSpacing.space2,
+                runSpacing: LockinSpacing.space2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final time = await showTimePicker(
+                        context: context,
+                        initialTime: _reminderTime,
+                      );
+                      if (time == null ||
+                          (time.hour == _reminderTime.hour &&
+                              time.minute == _reminderTime.minute)) {
+                        return;
+                      }
+                      lockinHaptic(
+                        enabled: _hapticsEnabled,
+                        kind: LockinHapticKind.selection,
+                      );
+                      setState(() {
+                        _reminderTime = time;
+                        _dirty = true;
+                      });
+                    },
+                    icon: const Icon(
+                      Icons.schedule,
+                      size: LockinDimensions.iconControl,
                     ),
-                    if (_item != null)
-                      IconButton(
-                        tooltip: 'Remove reminder',
-                        onPressed: () => setState(() {
+                    label: const Text('Change reminder time'),
+                  ),
+                  if (_item != null)
+                    IconButton(
+                      tooltip: 'Remove reminder',
+                      onPressed: () {
+                        lockinHaptic(
+                          enabled: _hapticsEnabled,
+                          kind: LockinHapticKind.selection,
+                        );
+                        setState(() {
                           _reminderEnabled = false;
                           _removeReminder = true;
                           _dirty = true;
-                        }),
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-                  ],
-                ),
-              if (streak != null) ...[
-                _StreakSummary(streak: streak),
-                const SizedBox(height: 16),
-                Text(
-                  'Recent history',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                for (final completion in _item!.completions.reversed.take(14))
-                  Text(
-                    '${completion.date.format()} · ${completion.count} / ${_item!.commitment.targetCount}',
-                  ),
-              ],
-              if (_error != null)
+                        });
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                ],
+              ),
+            ],
+            if (streak != null) ...[
+              const SizedBox(height: LockinSpacing.space8),
+              const LockinFormSectionLabel('Consistency'),
+              const SizedBox(height: LockinSpacing.space2),
+              _StreakSummary(streak: streak),
+              const SizedBox(height: LockinSpacing.space8),
+              const LockinFormSectionLabel('Recent history'),
+              const SizedBox(height: LockinSpacing.space2),
+              for (final completion in _item!.completions.reversed.take(14))
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.only(bottom: LockinSpacing.space1),
                   child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    '${completion.date.format()} · ${completion.count} / ${_item!.commitment.targetCount}',
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save habit'),
-              ),
             ],
-          ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: LockinSpacing.space4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: LockinDimensions.iconControl,
+                      color: colors.danger,
+                    ),
+                    const SizedBox(width: LockinSpacing.space2),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: typography.bodyM.copyWith(color: colors.danger),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: LockinSpacing.space8),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save habit'),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _weekdayChip(int day, String label) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final selected = _weekdays.contains(day);
+    return FilterChip(
+      key: ValueKey('habit-weekday-$day'),
+      label: Text(label),
+      selected: selected,
+      onSelected: (enabled) {
+        lockinHaptic(
+          enabled: _hapticsEnabled,
+          kind: LockinHapticKind.selection,
+        );
+        setState(() {
+          enabled ? _weekdays.add(day) : _weekdays.remove(day);
+          _dirty = true;
+        });
+      },
+      showCheckmark: false,
+      backgroundColor: colors.canvas,
+      selectedColor: colors.ink,
+      disabledColor: colors.disabledSurface,
+      side: BorderSide(color: colors.borderInteractive),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      labelStyle: typography.labelM.copyWith(
+        color: selected ? colors.onPrimary : colors.ink,
+      ),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    );
+  }
+}
+
+class _HabitFormSkeleton extends StatelessWidget {
+  const _HabitFormSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: LockinSpacing.space4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LockinSkeleton(height: 48),
+        SizedBox(height: LockinSpacing.space4),
+        LockinSkeleton(height: 96),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 100),
+        SizedBox(height: LockinSpacing.space2),
+        LockinSkeleton(height: 48),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 110),
+        SizedBox(height: LockinSpacing.space3),
+        Wrap(
+          spacing: LockinSpacing.space2,
+          runSpacing: LockinSpacing.space2,
+          children: [
+            LockinSkeleton(height: 32, width: 64),
+            LockinSkeleton(height: 32, width: 88),
+            LockinSkeleton(height: 32, width: 84),
+          ],
+        ),
+        SizedBox(height: LockinSpacing.space8),
+        LockinSkeleton(height: 20, width: 120),
+        SizedBox(height: LockinSpacing.space3),
+        LockinSkeleton(height: 48),
+      ],
+    ),
+  );
 }
 
 class _StreakSummary extends StatelessWidget {
   const _StreakSummary({required this.streak});
   final HabitStreak streak;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24),
-    child: Column(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final body = typography.bodyM.copyWith(color: colors.ink);
+    final note = typography.bodyS.copyWith(color: colors.inkSecondary);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Consistency', style: Theme.of(context).textTheme.titleLarge),
-        Text('Current streak: ${streak.current} · Longest: ${streak.longest}'),
+        Text(
+          'Current streak: ${streak.current} · Longest: ${streak.longest}',
+          style: body,
+        ),
+        const SizedBox(height: LockinSpacing.space1),
         Text(
           'Completed days: ${streak.totalCompletedDays} · ${streak.completionPercent.toStringAsFixed(0)}% completion',
+          style: body,
         ),
+        const SizedBox(height: LockinSpacing.space1),
         Text(
           'Weekly consistency: ${streak.weeklyConsistency.toStringAsFixed(0)}%',
+          style: body,
         ),
+        const SizedBox(height: LockinSpacing.space2),
         Text(
           streak.graceDate == null
               ? 'One missed scheduled day per Monday–Sunday week can be forgiven without adding a completion.'
               : 'Grace day used on ${streak.graceDate!.format()}. It preserves the streak without counting as a completion.',
+          style: note,
         ),
       ],
-    ),
-  );
+    );
+  }
 }

@@ -1,150 +1,103 @@
 # AGENTS.md: Lockin
 
-## Product
-Lockin is a Flutter app (Android and iOS) that merges a to-do list and a habit tracker. Its purpose is self-improvement: helping the user "lock in", meaning stay focused and consistent so they can make meaningful changes in their life. The tone is serious, clean and motivating, never childish.
+## Lockin 2.0 direction
 
-Tasks (one-off) and habits (recurring) are both "commitments". They share one data model (title, schedule, status, dated completion history) and are rendered differently. They can link to each other later (a habit generating a daily task, tasks rolling up into a bigger item).
+Lockin is an offline-first Flutter productivity and focus app (Android and iOS) with a separate Flutter Web Admin app in `admin/`. It merges tasks and habits as "commitments", with Focus, reminders, stats, weekly review, and several secondary tools. Its tone is mature, direct, and motivating, never childish.
 
-Planned features, built across modules: tasks, habits with streaks and a grace day, a daily Top 3, a focus timer tied to a task, heatmap and stats, a weekly review, per-item local reminders. The app is offline-first. Cloud sync is optional and comes much later.
+Lockin 2.0 is a **design-led evolution of the existing application**, not a rewrite. Preserve every existing feature, Drift table, repository contract, Riverpod provider, route, offline behaviour, and data record while migrating the visual and interaction language to **The Quiet Ledger**:
 
-## Tech rules
-- Flutter (latest stable), null-safe Dart, Material 3, dark mode supported from day one.
-- State management: Riverpod (plain Notifier/NotifierProvider; no riverpod_generator).
-- Navigation: go_router with StatefulShellRoute.indexedStack.
-- Local database: Drift (SQLite), arriving in Module 2. build_runner is used only for Drift. No freezed, no json_serializable.
-- Settings persistence: shared_preferences.
+- Editorial, mature, minimal; content-first.
+- Warm paper/graphite monochrome; colour is functional information only.
+- **Archivo** for UI/body/data; **Newsreader** limited to page titles and reflective moments.
+- Flat surfaces, 1px hairlines, 8px control radii, no gradients, glows, or decorative shadows.
+- Accessibility, 200% text scaling, reduced motion, and 320px-wide layouts are acceptance criteria.
+
+The design system under `docs/design_system/` is the **source of truth for Lockin 2.0 UI**. Theme foundations, the shared page scaffold, shared components, the Today screen, the Tasks screen (list and form), the Habits screen (list and form), and the Statistics screen are implemented in The Quiet Ledger; remaining feature screens still implement the previous blue/cyan identity (`IMPLEMENTATION_CONSTRAINTS.md` C1–C25) until an implementation module explicitly migrates them. Never describe approved design specifications as already implemented.
+
+## Branch and scope discipline
+
+- Do all Lockin 2.0 work on the `lockin-2.0` branch.
+- Keep the submitted original application untouched on its existing original branch (`main`). Do not merge, rebase, force-push, delete branches, or rewrite history. Use feature branches/worktrees only if the active task asks for them.
+- Do not commit or push unless the active module prompt explicitly asks for it.
+- Do not touch unrelated working-tree changes (for example the owner's `Lockin_Final_Project_Report.docx`, temporary Office files, or empty scratch files such as `New Text Document.txt` and `flutter_01.png`).
+- Work on one small, controlled module at a time. Build only what the current module asks for; do not start the next module early.
+
+## Read documentation before editing
+
+Before changing code or documentation, read:
+
+1. `docs/LOCKIN_2_0_PROJECT_CONTEXT.md` — verified handoff covering product, architecture, backend status, debt, monetization/Supabase gaps, and current phase.
+2. `docs/design_system/README.md`, then `FOUNDATIONS.md` for tokens (colour and typography), `COMPONENTS.md` for screen patterns, and `IMPLEMENTATION_CONSTRAINTS.md` before touching shared theme/widget code.
+3. `docs/planning/PROJECT_ROADMAP.md` and relevant `docs/implementation/MODULE_*_IMPLEMENTATION.md` files for historical implementation records. These may describe the old UI; where they conflict with `docs/design_system/`, the design system wins.
+4. `admin/README.md` and `docs/setup/FIREBASE_SETUP.md` when working on the Admin app or Firebase.
+5. The relevant existing source files, tests, and configuration for the module.
+
+Documentation rules:
+
+- Do not invent colors, type tokens, radii, spacing, dependencies, backend choices, or monetization plans that are not in the docs.
+- If an ambiguity affects behaviour, architecture, data, or visual direction, ask before assuming.
+- Keep status labels honest: **Confirmed/implemented**, **Approved design decision**, **Planned/future**, and **Unresolved/needs decision**.
+- Update the relevant design decision log or project context when an approved decision changes; keep links valid.
+
+## Product and verified tech rules
+
+- Flutter (latest stable), null-safe Dart, Material 3, dark mode supported.
+- UI imports use the established `package:material_ui/material_ui.dart` convention (`material_ui: any` in `pubspec.yaml`). Do not introduce `package:flutter/material.dart` in UI files; preserve the existing convention. The same applies to `admin/` (which uses `material_ui: ^1.1.0`).
+- State management: Riverpod with plain `Notifier`/`NotifierProvider`; no `riverpod_generator`.
+- Navigation: `go_router` with `StatefulShellRoute.indexedStack`. Five tabs in order: Today, Tasks, Habits, Stats, Settings. Full-screen routes such as `/focus`, `/weekly-review`, `/focus/apps`, and auth routes live outside the shell. Do not change route paths/names or navigation structure without an explicit module requirement.
+- Local database: Drift (SQLite), schema version 12 at this branch. Drift is the offline source of truth. `build_runner` is used only for Drift; no freezed or json_serializable. Regenerate `lib/core/database/app_database.g.dart` for schema changes and commit it. Existing generated `.g.dart` files are excluded from analysis.
+- Settings and lightweight preferences persist through `shared_preferences`, preloaded before the first frame. Sensitive credentials/tokens never belong in SharedPreferences.
+- Completions are dated records, never counters on the commitment. Day-level facts use the `CalendarDate` value type stored as `"yyyy-MM-dd"` text; real instants are stored in UTC. IDs are text UUIDs; enums are stored as text and must never be renamed/removed without a migration. Never call `DateTime.now()` in data or domain code; use the `Clock` abstraction.
+- The app is offline-first: guest/local mode must keep working without accounts or network. Do not upload guest data automatically.
+- Firebase is already integrated in both apps (Auth, Firestore, Analytics, Storage dependencies/rules/status). Live Firebase verification is incomplete. Guest/local startup must not eagerly resolve FirebaseAuth/Firestore/Analytics instances; guard cloud sync on `firebaseStatusProvider.isConnected` (Module 1.13). Do not add new backend providers (including Supabase), analytics events, ads, billing, or dependencies without explicit approval. No AI integration.
 - Add dependencies with `flutter pub add`, never by hand-editing versions.
-- Completions are stored as dated records, never as a counter on the commitment.
-- Day-level facts use a CalendarDate value type (stored as "yyyy-MM-dd" text), never DateTime. Real instants are stored in UTC.
-- IDs are text UUIDs. Enums are stored as text. Never rename or remove an enum value without a migration.
-- Never call DateTime.now() in data or domain code; use the Clock abstraction.
-
-## Project structure (after Modules 1 through 11)
-```
-lib/
-  main.dart                 loads SharedPreferences, runs app in ProviderScope with override
-  app.dart                  MaterialApp.router, light/dark themes, title "Lockin"
-  core/
-    constants/              app_constants.dart (spacing 4/8/12/16/24/32, radii 8/12/16/24)
-    theme/                  app_theme.dart, app_colors.dart, app_text_styles.dart
-    router/                 app_router.dart, route_names.dart
-    providers/              shared_preferences_provider.dart, clock_provider.dart,
-                            database_providers.dart, today_provider.dart
-    widgets/                empty_state.dart
-    utils/                  date_labels.dart
-    database/               Drift schema, tables (categories, commitments, completions,
-                            daily_top_three, reminders, focus_sessions, weekly_reviews,
-                            weekly_priorities), converters,
-                            generated database
-    domain/                 shared entities, recurrence, repositories, clock
-    data/                   Drift repositories and row mappers
-  features/
-    today/
-      application/          today_providers.dart
-      data/                 drift_daily_top_three_repository.dart
-      domain/               daily_top_three_item.dart, daily_top_three_repository.dart
-      presentation/         today_screen.dart, widgets/top_three_picker_sheet.dart
-    categories/
-      application/          categories_providers.dart
-      presentation/         category_picker.dart, category_editor_sheet.dart
-    tasks/
-      domain/               task_item.dart, task_query.dart, task_repository.dart,
-                            task_grouping.dart
-      data/                 drift_task_repository.dart
-      application/          tasks_providers.dart, task_form_controller.dart
-      presentation/         tasks_screen.dart, task_form_screen.dart, widgets/
-    habits/
-      application/          habits_providers.dart, habit_form_controller.dart,
-                            habit_streak_controller.dart
-      data/                 drift_habit_repository.dart
-      domain/               habit_item.dart, habit_query.dart, habit_repository.dart,
-                            habit_schedule.dart, habit_streak.dart
-      presentation/         habits_screen.dart, habit_form_screen.dart, widgets/
-    reminders/
-      application/           reminder_providers.dart
-      data/                  drift_reminder_repository.dart, local_notification_service.dart
-      domain/                reminder.dart, reminder_repository.dart
-    focus/
-      application/           focus_providers.dart, focus_controller.dart
-      data/                  drift_focus_repository.dart
-      domain/                focus_session.dart, focus_timer.dart, focus_repository.dart
-      presentation/          focus_screen.dart, widgets/
-    stats/
-      application/          stats_providers.dart
-      domain/               stats_period.dart, stats_snapshot.dart, stats_calculator.dart
-      presentation/         stats_screen.dart
-    weekly_review/
-      application/          weekly_review_providers.dart
-      data/                 drift_weekly_review_repository.dart
-      domain/               weekly_review.dart, weekly_review_repository.dart,
-                            weekly_review_stats.dart
-      presentation/         weekly_review_screen.dart
-    settings/
-      data/                 theme_mode_repository.dart
-      application/          theme_mode_controller.dart
-      presentation/         settings_screen.dart
-    shell/presentation/     app_shell.dart (bottom NavigationBar)
-test/
-  widget_test.dart
-  features/settings/data/theme_mode_repository_test.dart
-  core/                     Module 2 date/database tests and Module 3 label tests
-  features/tasks/           repository and grouping tests
-```
-Navigation: five tabs in this order: Today, Tasks, Habits, Stats, Settings. Routes: /today (initial), /tasks, /habits, /stats, /settings, with full-screen /focus and /weekly-review routes outside the shell. Route constants are in route_names.dart. The router is exposed through a Riverpod provider. Nested routes (e.g. /tasks/new) must be addable without restructuring.
-
-Stats derive from the existing commitment and completion repositories. Activity counts each completed task record and each fully completed, scheduled habit day once. Weekly review text and next-week priorities are stored locally; weekly activity and focus summaries are derived from completion and completed focus session records.
-
-Modules 8–9 add no package dependencies. The daily trends and activity heatmap use lightweight Material widgets.
-
-Focus sessions preserve a task-title snapshot so their history stays descriptive after a linked task is deleted. Schema version 7 adds and backfills this field without replacing existing records. Android notification scheduling uses the plugin's required Java API desugaring setup; release signing still requires a local release keystore.
-
-Settings currently has one working feature: a System/Light/Dark theme selector, persisted through shared_preferences and loaded before the first frame (no theme flash), plus an About tile.
-
-The shared Material 3 theme defines a midnight navy/deep blue dark palette and an icy blue light palette with electric blue primary and cyan secondary accents. Reusable Lockin panels and section headings establish hierarchy across screens. The five-tab shell uses an animated blue-cyan selection surface; focus progress is animated from the persisted timestamp-derived timer state. Short transitions honor reduced-motion preferences.
-
-Feature folders follow `data/`, `domain/`, `presentation/` (plus `application/` where needed). Shared cross-feature code lives in `lib/core`.
+- `admin/` is a separate Flutter Web project; it must never become a hidden admin screen inside the mobile app. Its current authentication and most data are local demo implementations, not production security.
 
 ## Code rules
+
 - One-line comment at the top of every file explaining its purpose; brief doc comments on public classes.
-- const constructors wherever possible. No business logic inside widgets.
-- No hardcoded colors, sizes or strings that belong in constants or the theme.
-- Small, single-purpose files. No print statements. No TODOs that hide missing logic; if something is deferred to a later module, say so in a short comment.
-- Lints: flutter_lints plus prefer_const_constructors, prefer_const_literals_to_create_immutables, avoid_print, always_declare_return_types, prefer_final_locals. Generated *.g.dart files are excluded from analysis but committed to git.
+- `const` constructors wherever possible. No business logic inside widgets.
+- No hardcoded colors, sizes, or user-facing strings that belong in constants or the theme. During UI migration, feature code consumes semantic tokens from `ColorScheme`, `LockinColors`, and `LockinTypography`; no raw hex, arbitrary radii, gradients, or decorative shadows.
+- Small, single-purpose files. No `print` statements. No TODOs that hide missing logic; deferred work must be stated honestly in a short comment/docs.
+- Lints: `flutter_lints` plus `prefer_const_constructors`, `prefer_const_literals_to_create_immutables`, `avoid_print`, `always_declare_return_types`, `prefer_final_locals`.
+- Documentation-only modules must not change Dart code, assets, navigation, database, or configuration.
 
 ## How to work
-- Work on one module at a time. Only build what the current module prompt asks for. Do not start the next module.
-- Do not rewrite or break earlier modules. If a change to earlier code is needed, say so explicitly before making it.
-- If a request is ambiguous, ask before assuming.
-- Edit files directly in the repo. Do not paste full file contents into your reply; list the files you created or changed.
-- Before finishing a module, run `flutter analyze` and `flutter test` and fix everything until both are clean. If a command cannot run in this environment, say so and say why; do not claim it passed.
-- Environment: Windows with PowerShell. The user cannot currently run the app on a device or emulator (no Android Studio), so verification is by `flutter analyze` and `flutter test` only.
-- When a module is finished, update the Module status section below and note any decisions you made that were not specified.
 
-## Module status
+- Inspect relevant existing files before editing; avoid broad unnecessary exploration and unrelated refactors.
+- Preserve existing working features, data, offline behaviour, and architecture. Do not rewrite earlier modules. If a change to earlier code is required, state it explicitly before making it.
+- Edit files directly in the repository. Do not paste full file contents into replies; list files created/changed/moved.
+- Environment: Windows with PowerShell. The owner cannot currently verify on a physical Android device; automated verification is by `flutter analyze` and `flutter test` (plus focused Admin commands where relevant). A local Android emulator AVD (`Pixel_4`) is available for headless cold-boot verification when cold-started with `-no-snapshot` (see `docs/testing/RUNTIME_RECOVERY_AND_ANDROID_VERIFICATION.md`). Do not claim physical-device, Firebase-live, or store verification unless it was actually performed.
+- Run the checks appropriate to the module scope. Never claim a check passed unless it was actually run; if a check was not run or failed, say so and explain why. Known pre-existing baseline failures are documented in `docs/design_system/IMPLEMENTATION_CONSTRAINTS.md` and `docs/LOCKIN_2_0_PROJECT_CONTEXT.md`; do not hide new failures behind them.
+- At module completion, report:
+  - files created, changed, moved, or deleted (with reasons);
+  - functionality or documentation implemented;
+  - architecture/data/documentation changes and decisions made beyond the prompt;
+  - checks actually run and their exact results;
+  - failures, known limitations, unresolved issues, and manual verification still needed.
+- When a module is finished, update the relevant status/decision notes (design README/decision log, implementation notes, or project context) so the next agent can resume safely.
+
+## Current module status
+
 | Module | Description | Status |
 | --- | --- | --- |
-| 1 | Foundation: theme, navigation shell, settings | Done |
-| 2 | Data layer: database, commitment model, repositories | Done |
-| 3 | Tasks | Done |
-| 4 | Habits and streaks (with grace day) | Done |
-| 5 | Today screen and daily Top 3 | Done |
-| 6 | Notifications and reminders | Done |
-| 7 | Focus mode | Done |
-| 8 | Stats and heatmap | Done |
-| 9 | Weekly review | Done |
-| 10 | Polish and release prep | Done |
-| 11 | UI/UX redesign | Done |
-| 12 | Functionality audit and bug fixes | Done |
-| 13 | Notification audit and repair | Done |
-| 15 | Android app selection and Focus blocking | Implemented; physical-device validation pending |
+| 1.1 | Lockin 2.0 design direction and codebase audit | Done (documentation) |
+| 1.2 | Semantic colour system finalized | Done (documentation) |
+| 1.3 | Typography system finalized + project context handoff + documentation audit | Done (documentation) |
+| 1.4 | Spacing, dimensions & layout system finalized (tokens, touch targets, responsive rules, screen layout specs, Flutter layout contract, checklist) | Done (documentation) |
+| 1.5 | UI foundation implementation (Phase 1 of `IMPLEMENTATION_CONSTRAINTS.md`) | Done (confirmed foundation implementation) |
+| 1.6 | Shared page scaffold | Done (recovery-verified 22 Dec 2026: `LockinPage`, header, responsive widths, sections/footer, single safe-area padding, measured navigation clearance; focused tests 10/10 and focused analyzer clean) |
+| 1.7 | Shared component migration | Done (verified 22 Dec 2026: `LockinPanel`, `LockinSectionHeading`, `LockinEyebrow` migrated to Quiet Ledger tokens; `EmptyState`/error states audited only; focused tests 6/6 and focused analyzer clean; feature screens untouched) |
+| 1.8 | First feature-screen migration (Today) | Done (verified 22 Dec 2026: Today migrated to Quiet Ledger with `LockinPage`/editorial header, quiet XP/progress 2px rules, flat numbered Top 3, habit/task rows, inline empty/error/skeleton states, and preference-aware haptics for completion, Top 3, habit, refresh, and navigation interactions; Top 3 picker and habit stepper restyled; focused Today tests 11/11 and focused analyzer clean; full suite 104 passed with 1 pre-existing migration failure; full analyzer 88 pre-existing issues; no device/golden verification) |
+| 1.9 | Tasks feature-screen migration | Done (verified 22 Dec 2026: Tasks list and create/edit form migrated to Quiet Ledger with `LockinPage`, grouped flat 64px task rows, single horizontally scrolling filter lane, app-bar sort/create actions, local full-page empty/error and skeleton states, restyled category/priority/due/reminder controls, and preference-aware haptics for completion, open/focus, create/save, filters/sort, selection, delete/archive/discard confirmation, and swipe; focused Tasks tests 14/14 and focused analyzer clean; no routes, providers, database, or business rules changed; full suite/analyzer not rerun in 1.9; no device/golden verification) |
+| 1.10 | Habits feature-screen migration | Done (verified 22 Dec 2026: Habits list, flat 72px habit rows, consistency rule, and create/edit form migrated to Quiet Ledger with `LockinPage` reading/form widths, single horizontally scrolling filter lane, app-bar `+` create action, local full-page skeleton/empty/error states, restyled schedule/start-date/priority/category/reminder controls, consistency and recent-history sections, and preference-aware haptics for completion/uncompletion, open, create/save, filters/selection, permission, archive/delete/discard, and back; form dirty tracking fixed; focused Habits tests 14/14 and focused analyzer clean; no routes, providers, schema, or business rules changed; full suite/analyzer not rerun in 1.10; no device/golden verification) |
+| 1.11 | Daily experience consistency and polish | Done (verified 23 Dec 2026: aligned shared `LockinSectionHeading` horizontal padding to the content edge; extracted shared `LockinEmptyState`, `LockinFormSectionLabel`, and `lockinChoiceChip` used by Tasks and Habits lists/forms; added Tasks/Habits retry parity to Today inline retries and the Top 3 picker; fixed Today checkbox semantics, shared streak badge semantics, group-header semantics, stacked section-action alignment, and Top 3 picker relative date labels; focused component/Today/Tasks/Habits tests 47/47 and focused analyzer clean; no routes, providers, schema, business rules, or layout specs changed; full suite/analyzer not rerun in 1.11; no device/golden verification) |
+| 1.12 | Statistics feature-screen migration | Done (verified 23 December 2026: Statistics migrated to `LockinPage`/Quiet Ledger with data-width layout and `Stats` editorial header; horizontally scrolling 48px-tap-lane period control and date range; 2/4-column hairline metric grid with 1/2-column fallback at >=1.5x text scale and 320px; quiet gamification metadata + 2px rule; flat monochrome bar charts for Focus, task, and habit trends with text summaries, per-bar tooltips/semantics, and empty copy; 5-level neutral 12-month heatmap with summary, legend, tap snackbar/semantics, and scroll lane; observations capped to 720 with functional icon colours; flat 72px Smart Calendar/Weekly review rows; local skeleton and shared `LockinEmptyState` error/retry; preference-aware haptics for period/retry/heatmap/navigation; `test/features/stats/presentation/stats_screen_test.dart` 10/10 passed; focused analyzer clean; `dart format` 0 changed; no routes, providers, repositories, schema, calculations, business rules, or dependencies changed; full suite/analyzer not rerun in 1.12; observed pre-existing stale `test/widget_test.dart` AppBar assertions failing; no device/golden verification) |
+| 1.13 | Runtime recovery and build stability | Done (verified 24 December 2026: fixed guest/local startup red screen by guarding `CloudSyncStatusController` on `firebaseStatusProvider.isConnected` and resolving Firestore/Analytics lazily in `CloudSyncService`; fixed shell bottom navigation consuming the body height (`Center(heightFactor: 1)`) after emulator verification exposed blank content and centered nav; made focus/money index creation idempotent and restricted currency-column migration to `from >= 11 && from < 12`; rewrote migration test to simulate genuine v1 schema; updated `test/widget_test.dart` for migrated `LockinPage` headers and real Firebase-unavailable startup plus navigation geometry; full `flutter test` 145/145 passed; focused analyzers clean and `dart format` 0 changed; full `flutter analyze` 69 pre-existing issues (1 error, 5 warnings, 63 info) outside changed files; `flutter build apk --debug` succeeded; headless Pixel_4 Android 17 emulator launched debug APK and Today/Tasks/Habits/Stats/Settings verified via UI hierarchy/screenshots with no startup/navigation exceptions; no physical-device, live-Firebase-auth, notification, haptic-feel, or release-signing verification; schema 11->12 still needs a real schema-11 copy test) |
+| 1.14 | Settings screen migration | Done (verified 24 December 2026: Settings migrated to `LockinPage` reading width/measured navigation clearance with editorial `Settings` title, plain group labels `Account` / `Appearance` / `Motion & feedback` / `About`, and flat hairline-grouped rows in new Settings-only widgets (`SettingsGroupLabel`, `SettingsDivider`, `SettingsGroup`, `SettingsRow`, `SettingsToggleRow` in `settings_row.dart`) with min 64px rows, 20px leading icons, 48px trailing targets, horizontal theme segmented lane, responsive guest/auth action stacking, and no cards/gradients/decorative eyebrows; preserved theme/haptics/reduce-motion persistence via existing providers and keys, theme save-failure snackbar, guest/authenticated account rows and all profile/more-tools/accountability/auth routes, sync/Firebase status, and app name/version; added preference-aware single haptics and OS/persisted reduce-motion handling; added 10 focused Settings widget tests (themes, rows/semantics, persistence, haptics, routes, guest/auth, OS reduce motion, disabled preference, 320px/200%, Firebase-unavailable startup) and updated `test/widget_test.dart` Settings header assertion; focused analyzer clean, `dart format` 0 changed, full `flutter test` 155/155 passed, full `flutter analyze` 69 pre-existing issues outside changed files, debug APK built and Settings rows/routes/controls exercised on headless Pixel_4 Android 17 emulator after relaunch; no physical-device/golden verification; schema 11->12 still needs real schema-11 copy test) |
+| 1.15 | Weekly Review screen migration (Phase 3) | Done (verified 25 December 2026: Weekly Review migrated to `LockinPage` reading width and `fullScreen` bottom clearance with editorial `Weekly review` Newsreader title, week navigation, flat hairline summary grid, Newsreader reflection prompts with persistent save/unsaved state, numbered next-week priorities with 48px targets, local skeletons and `LockinEmptyState` error/retry states, and preference-aware haptics; added `test/features/weekly_review/presentation/weekly_review_screen_test.dart` (8/8 passed); full `flutter test` 163/163 passed; `dart format` 0 changed; focused analyzer clean; full `flutter analyze` 59 pre-existing issues outside changed files; no physical-device/golden verification) |
+| Next | Remaining feature-screen migrations | Pending explicit module prompt |
 
-Module 12 decisions: archiving a task removes its active Daily Top 3 selections and disables its reminder while retaining task and completion history. Weekly habit consistency credits at most the configured times-per-week quota, while raw completed habit days remain available in totals and activity history. Scheduled reminders are explicitly unsupported on web; Android and iOS scheduling remains enabled.
+Original application: expansion Modules 1–16 and 18–20 are implemented to varying degrees (Admin Modules 12–16 and Firebase Modules 18–20 use demo/partial integration); Module 17 and Modules 21–28 are not started. Physical-device validation, live Firebase verification, Android release signing, and Play Console requirements remain outstanding. See `docs/LOCKIN_2_0_PROJECT_CONTEXT.md` for the full verified status and known debt.
 
-Module 13 decisions (notification audit): the primary delivery blocker was a type mismatch introduced with the enum-backed schema — reminder scheduling compared the generated `CommitmentRow.type`/`recurrenceType` enum fields against stored text (`CommitmentType.task.name`, `'daily'`), which is always false, so no task or habit reminder ever reached the plugin; those comparisons now use enum constants (the same defect in Daily Top 3 normalization was fixed alongside it). Reminders keep using inexact allow-while-idle alarms, so no exact-alarm permission is needed on Android 14+; the lock-in reminder channel stays at default importance with sound and vibration enabled and public lock-screen visibility (channel importance cannot be raised after first creation). Internal diagnostics go through NotificationLog and appear in logcat under `lockin/notifications`. A denied notification permission surfaces a SnackBar with an "Open settings" action wherever a reminder is enabled, plus a one-time startup notice when reminders exist while notifications are blocked. The pending-schedule cap rose from 60 to 300 and now raises a user-facing ValidationException instead of an uncaught StateError. Restoration refreshes enabled reminders first, then sweeps stale schedules instead of cancelling everything up front. If the IANA timezone lookup fails, scheduling falls back to the device's current UTC offset rather than plain UTC. Physical-device delivery (TECNO KM6) remains to be verified by the owner.
-
-Overall project status: Modules 1 through 13 and 15 are implemented. Module 15 physical-device testing, Android release signing, and Play Console declaration remain before store submission.
-
-The Module 11 visual system was subsequently refined into Lockin's blue/cyan command-center identity without adding routes, features, dependencies, or database changes.
-
-Module 15 decisions: Android app discovery uses launcher, home, dialer, emergency, Settings, and Accessibility-service intent queries; no broad package visibility permission is requested. Lockin excludes itself, home/Settings/phone/emergency/system UI packages, and apps exposing Accessibility services. The manually enabled AccessibilityService listens only for foreground window/package changes, with window-content retrieval disabled; a native accessibility overlay blocks selected packages only while the persisted timer is running. Pausing opens selected apps. Native overlay early-end immediately disables blocking and leaves a pending request for Flutter to finish the existing Drift session when Lockin returns to the foreground. iOS remains unsupported. Lockin does not claim to be an accessibility tool; Play Console declaration, accurate disclosure, and demonstration video are required before Google Play release. Physical-device enforcement and background-activity behavior remain to be verified.
-
+Recorded verification baseline at Module 1.1/1.2: `flutter analyze` reported 88 pre-existing issues; `flutter test` reported 67 passed and 2 pre-existing failures (`test/core/database/daily_top_three_migration_test.dart` duplicate `focus_single_active` index during migration; `test/widget_test.dart` missing `firebaseStatusProvider` override and expecting `NavigationBar` while the shell uses a custom bar). Modules 1.3–1.4 were documentation-only and did not rerun them. **Verified at Module 1.6 recovery (22 December 2026):** `flutter test test/core/widgets/lockin_page_test.dart` passed 10/10; focused analyzer for `lockin_page.dart`, `app_shell.dart`, and the page test reported no issues; full `flutter analyze` still reports the same 88 pre-existing issues; full `flutter test` reports 87 passed, 1 failed (only the pre-existing `daily_top_three_migration_test.dart` duplicate index; `test/widget_test.dart` now passes). No device/emulator testing. **Verified at Module 1.7 (22 December 2026):** `flutter test test/core/widgets/lockin_components_test.dart` passed 6/6; focused analyzer for `lockin_components.dart` and the component test reported no issues; full `flutter analyze` still reports the same 88 pre-existing issues; full `flutter test` reports 93 passed, 1 failed (only the same pre-existing `daily_top_three_migration_test.dart` duplicate index). No feature screens were changed; no device/emulator testing. **Verified at Module 1.8 (22 December 2026):** `flutter test test/features/today/presentation/today_screen_test.dart` passed 11/11; focused analyzer for Today, its picker, `HabitCompletionButton`, `lockin_motion.dart`, the new Today test, and `test/widget_test.dart` reported no issues; full `flutter analyze` still reports the same 88 pre-existing issues; full `flutter test` reports 104 passed, 1 failed (only the same pre-existing `daily_top_three_migration_test.dart` duplicate index). Today is migrated; other feature screens remain unchanged; no device/emulator/golden visual verification. Resolve the remaining migration failure and analyzer debt before claiming a clean gate. **Verified at Module 1.9 (22 December 2026):** `flutter test test/features/tasks/presentation/tasks_screen_test.dart` passed 14/14; focused analyzer for `tasks_screen.dart`, `task_form_screen.dart`, `task_tile.dart`, `task_section_header.dart`, and the new Tasks test reported no issues; full `flutter test`/`flutter analyze` were not rerun in Module 1.9 (Module 1.8 baseline remains 104 passed, 1 pre-existing migration failure, 88 pre-existing analyzer issues). Tasks list/form are migrated; other feature screens (Habits next) remain unchanged; no device/emulator/golden visual verification. **Verified at Module 1.10 (22 December 2026):** `flutter test test/features/habits/presentation/habits_screen_test.dart` passed 14/14; focused analyzer for `habits_screen.dart`, `habit_form_screen.dart`, `habit_tile.dart`, `habit_streak_badge.dart`, `habit_schedule_label.dart`, `habit_completion_button.dart`, and the new Habits test reported no issues; full `flutter test`/`flutter analyze` were not rerun in Module 1.10 (Module 1.8 baseline remains 104 passed, 1 pre-existing migration failure, 88 pre-existing analyzer issues). Today, Tasks, and Habits list/form are migrated; remaining feature screens are unchanged; no device/emulator/golden visual verification. **Verified at Module 1.11 (23 December 2026):** `flutter test test/core/widgets/lockin_components_test.dart test/features/today/presentation/today_screen_test.dart test/features/tasks/presentation/tasks_screen_test.dart test/features/habits/presentation/habits_screen_test.dart` passed 47/47 (component 8, Today 11, Tasks 14, Habits 14); focused analyzer on `lockin_components.dart`, Today screen/picker, Tasks and Habits screens/forms, and changed component/Today tests reported no issues; full `flutter test`/`flutter analyze` were not rerun in Module 1.11 (Module 1.8 baseline remains 104 passed, 1 pre-existing migration failure, 88 pre-existing analyzer issues). Today, Tasks, and Habits are consistency-polished; remaining feature screens are unchanged; no device/emulator/golden visual verification. **Verified at Module 1.12 (23 December 2026):** `flutter test test/features/stats/presentation/stats_screen_test.dart` passed 10/10; `flutter analyze lib/features/stats/presentation/stats_screen.dart test/features/stats/presentation/stats_screen_test.dart` reported no issues; `dart format lib/features/stats/presentation/stats_screen.dart test/features/stats/presentation/stats_screen_test.dart` reported 0 changed. Full `flutter test`/`flutter analyze` were not rerun in Module 1.12 (Module 1.8 baseline remains 104 passed, 1 pre-existing migration failure, 88 pre-existing analyzer issues). Observed separately: `flutter test test/widget_test.dart` currently fails at line 89 expecting the old `AppBar` title for Tasks; that stale assertion predates Module 1.12 (Tasks/Habits/Stats were moved to `LockinPage` headers in Modules 1.9, 1.10, and 1.12) and was not modified in Module 1.12. Statistics is migrated; remaining feature screens are unchanged; no device/emulator/golden visual verification. **Verified at Module 1.13 (24 December 2026):** startup red screen root cause confirmed (`cloudSyncServiceProvider` eagerly resolved `FirebaseFirestore.instance`/`FirebaseAnalytics.instance` under `cloudSyncStatusProvider`); fixed with `firebaseStatusProvider.isConnected` guards and lazy Firebase resolution in `cloud_sync_service.dart`, plus subscription reset on dispose; fixed shell nav bar consuming the body height in `app_shell.dart` (`Center(heightFactor: 1)`); fixed `app_database.dart` idempotent focus/money index creation and restricted currency-column migration to `from >= 11 && from < 12`; rewrote `daily_top_three_migration_test.dart` to model a genuine v1 schema; updated `widget_test.dart` to assert migrated `LockinPage` header titles, full-app Firebase-unavailable startup, and navigation/body geometry. Checks run: focused cloud-sync/widget/migration tests 5/5 passed; focused widget/Today/page/Tasks/Habits tests 50/50 passed; full `flutter test` **145 passed, 0 failed**; focused `flutter analyze` clean on changed files; full `flutter analyze` reports **69 pre-existing issues** (1 error in `admin/test/widget_test.dart`, 5 warnings, 63 info) outside changed files; `dart format` 0 changed on changed files; `flutter build apk --debug` succeeded; debug APK launched on cold-booted headless `Pixel_4` Android 17 emulator and Today/Tasks/Habits/Stats/Settings were verified via UI hierarchy/screenshots with no startup/navigation exceptions. Emulator only; no physical-device, notification, haptic-feel, Focus blocking, live Firebase auth/Firestore/Storage/Analytics, release-signing, or store verification; schema 11->12 still needs a real schema-11 copy test. See `docs/testing/RUNTIME_RECOVERY_AND_ANDROID_VERIFICATION.md`. **Verified at Module 1.14 (24 December 2026):** Settings migrated to `LockinPage` reading width/measured navigation clearance and Quiet Ledger grouped flat rows via new `lib/features/settings/presentation/widgets/settings_row.dart`; theme, haptics, reduce-motion, guest/authenticated account, profile/more-tools/accountability/auth routes, sync/Firebase status, about copy, and theme-save failure snackbar preserved; preference-aware haptics and OS `disableAnimations` reduce-motion handling added; 10 focused Settings widget tests passed; `flutter test test/features/settings/presentation/settings_screen_test.dart test/widget_test.dart` passed 11/11; full `flutter test` **155 passed, 0 failed**; focused `flutter analyze` clean on changed files; full `flutter analyze` **69 pre-existing issues** unchanged; `dart format` 0 changed; debug APK built; headless `Pixel_4` Android 17 emulator verified Settings rows, guest/auth routes, theme/haptics/reduce-motion persistence, and OS reduce-motion disabled state after relaunch (initial fresh-boot emulator launch produced an ANR dialog under heavy startup load before relaunch); no physical-device/golden verification; schema 11->12 still needs a real schema-11 copy test.

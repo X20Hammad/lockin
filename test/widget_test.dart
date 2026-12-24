@@ -7,9 +7,16 @@ import 'package:drift/native.dart';
 import 'package:lockin/app.dart';
 import 'package:lockin/core/database/app_database.dart';
 import 'package:lockin/core/domain/clock.dart';
+import 'package:lockin/core/firebase/firebase_status.dart';
 import 'package:lockin/core/providers/clock_provider.dart';
 import 'package:lockin/core/providers/database_providers.dart';
 import 'package:lockin/core/providers/shared_preferences_provider.dart';
+import 'package:lockin/core/widgets/lockin_page.dart';
+import 'package:lockin/features/habits/presentation/habits_screen.dart';
+import 'package:lockin/features/settings/presentation/settings_screen.dart';
+import 'package:lockin/features/stats/presentation/stats_screen.dart';
+import 'package:lockin/features/tasks/presentation/tasks_screen.dart';
+import 'package:lockin/features/today/presentation/today_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -31,6 +38,9 @@ void main() {
             appDatabaseProvider.overrideWithValue(database),
             clockProvider.overrideWithValue(
               _WidgetClock(DateTime.utc(2025, 1, 1)),
+            ),
+            firebaseStatusProvider.overrideWithValue(
+              const FirebaseStatus.configurationRequired(),
             ),
           ],
           child: const LockinApp(),
@@ -70,45 +80,47 @@ void main() {
       expect(settingsTab, findsOneWidget);
 
       // 1. Initial screen should be Today
-      expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Today')),
-        findsOneWidget,
-      );
+      expect(find.byType(TodayScreen), findsOneWidget);
+      final shellSize = tester.getSize(find.byType(Scaffold).first);
+      final navRect = tester.getRect(navigationBarFinder);
+      expect(navRect.top, greaterThan(shellSize.height / 2));
+      expect(navRect.bottom, lessThanOrEqualTo(shellSize.height));
+      expect(tester.getSize(find.byType(TodayScreen)).height, greaterThan(0));
 
       // 2. Navigate to Tasks tab
       await tester.tap(tasksTab);
-      for (var i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 250));
-      }
+      await _pumpTab(tester);
+      expect(find.byType(TasksScreen), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Tasks')),
-        findsOneWidget,
+        tester.widget<LockinPage>(find.byType(LockinPage)).header?.title,
+        'Tasks',
       );
+
       // 3. Navigate to Habits tab
       await tester.tap(habitsTab);
-      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpTab(tester);
+      expect(find.byType(HabitsScreen), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Habits')),
-        findsOneWidget,
+        tester.widget<LockinPage>(find.byType(LockinPage)).header?.title,
+        'Habits',
       );
 
       // 4. Navigate to Stats tab
       await tester.tap(statsTab);
-      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpTab(tester);
+      expect(find.byType(StatsScreen), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Stats')),
-        findsOneWidget,
+        tester.widget<LockinPage>(find.byType(LockinPage)).header?.title,
+        'Stats',
       );
 
       // 5. Navigate to Settings tab
       await tester.tap(settingsTab);
-      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpTab(tester);
+      expect(find.byType(SettingsScreen), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Settings'),
-        ),
-        findsOneWidget,
+        tester.widget<LockinPage>(find.byType(LockinPage)).header?.title,
+        'Settings',
       );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
@@ -121,4 +133,10 @@ final class _WidgetClock implements Clock {
   final DateTime instant;
   @override
   DateTime now() => instant;
+}
+
+Future<void> _pumpTab(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
 }

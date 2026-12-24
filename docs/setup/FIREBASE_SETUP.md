@@ -107,6 +107,8 @@ flutter run
 
 Open Settings and confirm the Firebase foundation card reports a live connected status rather than configuration required or failed.
 
+**Guest/local startup safety (Module 1.13):** the app must start and remain usable without Firebase configured, even when `Firebase.initializeApp` fails or reports `configurationRequired`. Do not eagerly resolve `FirebaseAuth`, `FirebaseFirestore`, `FirebaseAnalytics`, or `FirebaseStorage` instances during widget/provider construction or guest/local startup. `CloudSyncStatusController` and its sync actions check `firebaseStatusProvider.isConnected` (and authentication status) before touching cloud-sync code, and `CloudSyncService` resolves Firestore/Analytics lazily only when sync executes. A startup failure with `[core/no-app] No Firebase App '[DEFAULT]' has been created` in `cloudSyncStatusProvider` means this boundary regressed; see [`docs/testing/RUNTIME_RECOVERY_AND_ANDROID_VERIFICATION.md`](../testing/RUNTIME_RECOVERY_AND_ANDROID_VERIFICATION.md#21-startup-red-screen-when-firebase-is-unavailable).
+
 Admin:
 
 ```powershell
