@@ -4,9 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/application/interaction_preferences.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/lockin_components.dart';
+import '../../../../core/theme/lockin_colors.dart';
+import '../../../../core/theme/lockin_dimensions.dart';
+import '../../../../core/theme/lockin_spacing.dart';
+import '../../../../core/theme/lockin_typography.dart';
+import '../../../../core/widgets/lockin_motion.dart';
 import '../../application/focus_blocking_providers.dart';
 import '../../domain/focus_session.dart';
 
@@ -23,101 +27,108 @@ class FocusBlockingSummary extends ConsumerWidget {
     final status = ref.watch(focusBlockingStatusProvider);
     final isPaused = session?.status == FocusSessionStatus.paused;
     final isRunning = session?.status == FocusSessionStatus.running;
-    final scheme = Theme.of(context).colorScheme;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const LockinSectionHeading(
-          title: 'App blocking',
-          eyebrow: 'Focus safeguards',
-        ),
-        LockinPanel(
-          accent: isRunning,
-          child: Row(
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                color: scheme.secondary,
-                size: AppConstants.iconLarge,
+        Divider(height: 1, thickness: 1, color: colors.border),
+        InkWell(
+          onTap: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+            context.push(RoutePaths.focusApps);
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: LockinDimensions.touchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: LockinSpacing.space3,
               ),
-              const SizedBox(width: AppConstants.spacing12),
-              Expanded(
-                child: status.when(
-                  loading: () => const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Checking blocker status'),
-                      SizedBox(height: AppConstants.spacing8),
-                      LinearProgressIndicator(),
-                    ],
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.shield_outlined,
+                    color: isRunning ? colors.info : colors.inkSecondary,
+                    size: LockinDimensions.iconControl,
                   ),
-                  error: (_, _) => const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Blocker status unavailable'),
-                      Text('Open Focus settings to refresh the connection.'),
-                    ],
+                  const SizedBox(width: LockinSpacing.space3),
+                  Expanded(
+                    child: status.when(
+                      loading: () => Text(
+                        'Checking blocker status',
+                        style: typography.bodyS.copyWith(
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                      error: (_, _) => const _BlockerStatusText(
+                        title: 'Blocker status unavailable',
+                        detail:
+                            'Open Focus settings to refresh the connection.',
+                      ),
+                      data: (value) {
+                        if (!value.supported) {
+                          return const _BlockerStatusText(
+                            title: 'Android only',
+                            detail: 'iOS does not provide this app-blocking feature.',
+                          );
+                        }
+                        if (!value.disclosureAccepted) {
+                          return const _BlockerStatusText(
+                            title: 'Consent required',
+                            detail: 'Review the Accessibility disclosure to continue.',
+                          );
+                        }
+                        if (!value.accessibilityEnabled) {
+                          return const _BlockerStatusText(
+                            title: 'Service not enabled',
+                            detail: 'Enable Lockin in Android Accessibility settings.',
+                          );
+                        }
+                        if (value.selectedPackages.isEmpty) {
+                          return const _BlockerStatusText(
+                            title: 'No apps selected',
+                            detail:
+                                'Choose apps to block during Focus sessions.',
+                          );
+                        }
+                        if (isPaused) {
+                          return _BlockerStatusText(
+                            title: 'Blocking paused',
+                            detail:
+                                '${value.selectedPackages.length} selected apps are accessible until you resume.',
+                          );
+                        }
+                        if (isRunning && value.focusBlockingActive) {
+                          return _BlockerStatusText(
+                            title: 'Blocking active',
+                            detail:
+                                '${value.selectedPackages.length} selected apps are blocked until Focus ends.',
+                          );
+                        }
+                        return _BlockerStatusText(
+                          title: 'Ready for Focus',
+                          detail:
+                              '${value.selectedPackages.length} apps selected. Blocking starts with a running session.',
+                        );
+                      },
+                    ),
                   ),
-                  data: (value) {
-                    if (!value.supported) {
-                      return const _BlockerStatusText(
-                        title: 'Android only',
-                        detail:
-                            'iOS does not provide this app-blocking feature.',
-                      );
-                    }
-                    if (!value.disclosureAccepted) {
-                      return const _BlockerStatusText(
-                        title: 'Consent required',
-                        detail:
-                            'Review the Accessibility disclosure to continue.',
-                      );
-                    }
-                    if (!value.accessibilityEnabled) {
-                      return const _BlockerStatusText(
-                        title: 'Service not enabled',
-                        detail:
-                            'Enable Lockin in Android Accessibility settings.',
-                      );
-                    }
-                    if (value.selectedPackages.isEmpty) {
-                      return const _BlockerStatusText(
-                        title: 'No apps selected',
-                        detail: 'Choose apps to block during Focus sessions.',
-                      );
-                    }
-                    if (isPaused) {
-                      return _BlockerStatusText(
-                        title: 'Blocking paused',
-                        detail:
-                            '${value.selectedPackages.length} selected apps are accessible until you resume.',
-                      );
-                    }
-                    if (isRunning && value.focusBlockingActive) {
-                      return _BlockerStatusText(
-                        title: 'Blocking active',
-                        detail:
-                            '${value.selectedPackages.length} selected apps are blocked until Focus ends.',
-                      );
-                    }
-                    return _BlockerStatusText(
-                      title: 'Ready for Focus',
-                      detail:
-                          '${value.selectedPackages.length} apps selected. Blocking starts with a running session.',
-                    );
-                  },
-                ),
+                  const SizedBox(width: LockinSpacing.space2),
+                  Icon(
+                    Icons.chevron_right,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
+                  ),
+                ],
               ),
-              const SizedBox(width: AppConstants.spacing8),
-              IconButton(
-                tooltip: 'Configure app blocking',
-                onPressed: () => context.push(RoutePaths.focusApps),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
+            ),
           ),
         ),
+        Divider(height: 1, thickness: 1, color: colors.border),
       ],
     );
   }
@@ -134,7 +145,7 @@ class _BlockerStatusText extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(title, style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: AppConstants.spacing4),
+      const SizedBox(height: LockinSpacing.space1),
       Text(detail, style: Theme.of(context).textTheme.bodySmall),
     ],
   );

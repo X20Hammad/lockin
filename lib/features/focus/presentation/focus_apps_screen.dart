@@ -2,11 +2,16 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../application/focus_blocking_providers.dart';
 import '../data/focus_blocking_platform.dart';
 import '../domain/focus_blocking_status.dart';
@@ -219,299 +224,309 @@ class _FocusAppsScreenState extends ConsumerState<FocusAppsScreen>
         })
         .toList(growable: false);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Focus safeguards'), Text('App blocking')],
+    if (_loading) {
+      return const LockinPage(
+        contentWidth: LockinPageContentWidth.reading,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        header: LockinPageHeader(title: 'App blocking'),
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: LockinSpacing.space8),
+            child: CircularProgressIndicator(),
+          ),
         ),
-        leading: IconButton(
-          tooltip: 'Back to Focus',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
+      );
+    }
+
+    if (status == null) {
+      return LockinPage(
+        contentWidth: LockinPageContentWidth.reading,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        header: const LockinPageHeader(title: 'App blocking'),
+        body: LockinEmptyState(
+          icon: Icons.error_outline,
+          title: 'App blocking could not be loaded',
+          message: _error ?? 'App blocking could not be loaded.',
+          actionLabel: 'Retry',
+          onAction: _load,
+          danger: true,
         ),
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _status == null
-            ? _loadErrorView()
-            : !_status!.supported
-            ? _unsupportedView()
-            : _androidView(status!, apps),
-      ),
-    );
+      );
+    }
+
+    if (!status.supported) {
+      return const LockinPage(
+        contentWidth: LockinPageContentWidth.reading,
+        bottomClearance: LockinPageBottomClearance.fullScreen,
+        header: LockinPageHeader(title: 'App blocking'),
+        body: LockinEmptyState(
+          icon: Icons.phone_android_outlined,
+          title: 'App blocking is not available on iOS.',
+          message: 'Apple does not provide a public iOS API for Lockin to detect and block other apps. Focus timers and all other Lockin features continue to work normally.',
+        ),
+      );
+    }
+
+    return _androidView(status, apps);
   }
-
-  Widget _loadErrorView() => ListView(
-    padding: const EdgeInsets.all(AppConstants.spacing16),
-    children: [
-      LockinPanel(
-        child: Column(
-          children: [
-            const Icon(Icons.error_outline),
-            const SizedBox(height: AppConstants.spacing8),
-            Text(_error ?? 'App blocking could not be loaded.'),
-            const SizedBox(height: AppConstants.spacing12),
-            OutlinedButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
-
-  Widget _unsupportedView() => ListView(
-    padding: const EdgeInsets.all(AppConstants.spacing16),
-    children: [
-      const LockinSectionHeading(
-        title: 'Android-only capability',
-        eyebrow: 'Platform support',
-      ),
-      LockinPanel(
-        accent: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.phone_android_outlined,
-              color: Theme.of(context).colorScheme.secondary,
-              size: AppConstants.iconLarge,
-            ),
-            const SizedBox(height: AppConstants.spacing12),
-            Text(
-              'App blocking is not available on iOS.',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppConstants.spacing8),
-            const Text(
-              'Apple does not provide a public iOS API for Lockin to detect and block other apps. Focus timers and all other Lockin features continue to work normally.',
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
 
   Widget _androidView(
     FocusBlockingStatus status,
     List<InstalledFocusApp> apps,
   ) {
     final enabled = status.accessibilityEnabled && status.disclosureAccepted;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spacing16,
-        AppConstants.spacing8,
-        AppConstants.spacing16,
-        AppConstants.spacing32,
-      ),
-      children: [
-        const LockinSectionHeading(
-          title: 'Transparent, on-device protection',
-          eyebrow: 'Accessibility disclosure',
-        ),
-        LockinPanel(
-          accent: !status.disclosureAccepted,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Why Lockin asks for Accessibility access',
-                style: Theme.of(context).textTheme.titleMedium,
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.reading,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      header: const LockinPageHeader(title: 'App blocking'),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const LockinSectionHeading(title: 'Accessibility disclosure'),
+          Text(
+            'Why Lockin asks for Accessibility access',
+            style: typography.titleM.copyWith(color: colors.ink),
+          ),
+          const SizedBox(height: LockinSpacing.space2),
+          Text(
+            'Lockin reads the package name of the app currently in the foreground and compares it with the apps you select below. During an active Focus session, a match displays a Lockin blocking screen. Installed app names and icons are used only to build this selection list.',
+            style: typography.bodyM.copyWith(color: colors.inkSecondary),
+          ),
+          const SizedBox(height: LockinSpacing.space2),
+          Text(
+            'Lockin does not read screen text or content, messages, taps, passwords, or screenshots. This information stays on your device; Lockin does not upload or share it.',
+            style: typography.bodyM.copyWith(color: colors.inkSecondary),
+          ),
+          const SizedBox(height: LockinSpacing.space2),
+          Text(
+            'You must manually enable Lockin in Android Accessibility settings. You can disable the service there at any time, or withdraw consent here. When disabled, app blocking will not work.',
+            style: typography.bodyM.copyWith(color: colors.inkSecondary),
+          ),
+          const SizedBox(height: LockinSpacing.space4),
+          if (!status.disclosureAccepted)
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: LockinDimensions.touchTarget,
               ),
-              const SizedBox(height: AppConstants.spacing8),
-              const Text(
-                'Lockin reads the package name of the app currently in the foreground and compares it with the apps you select below. During an active Focus session, a match displays a Lockin blocking screen. Installed app names and icons are used only to build this selection list.',
-              ),
-              const SizedBox(height: AppConstants.spacing8),
-              const Text(
-                'Lockin does not read screen text or content, messages, taps, passwords, or screenshots. This information stays on your device; Lockin does not upload or share it.',
-              ),
-              const SizedBox(height: AppConstants.spacing8),
-              const Text(
-                'You must manually enable Lockin in Android Accessibility settings. You can disable the service there at any time, or withdraw consent here. When disabled, app blocking will not work.',
-              ),
-              const SizedBox(height: AppConstants.spacing16),
-              if (!status.disclosureAccepted)
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _openingSettings
-                        ? null
-                        : _acceptDisclosureAndOpenSettings,
-                    icon: const Icon(Icons.verified_user_outlined),
-                    label: Text(
-                      _openingSettings
-                          ? 'Opening Android settings…'
-                          : 'I understand — continue',
-                    ),
-                  ),
-                )
-              else ...[
-                Row(
-                  children: [
-                    Icon(
-                      enabled ? Icons.check_circle_outline : Icons.info_outline,
-                      color: enabled
-                          ? Theme.of(context).colorScheme.secondary
-                          : Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppConstants.spacing8),
-                    Expanded(
-                      child: Text(
-                        enabled
-                            ? 'Accessibility service enabled'
-                            : 'Accessibility service not enabled',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                  ],
+              child: FilledButton.icon(
+                onPressed: _openingSettings
+                    ? null
+                    : _acceptDisclosureAndOpenSettings,
+                icon: const Icon(
+                  Icons.verified_user_outlined,
+                  size: LockinDimensions.iconControl,
                 ),
-                const SizedBox(height: AppConstants.spacing12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _openingSettings
-                        ? null
-                        : _openAccessibilitySettings,
-                    icon: const Icon(Icons.settings_outlined),
-                    label: const Text('Open Accessibility settings'),
-                  ),
+                label: Text(
+                  _openingSettings
+                      ? 'Opening Android settings…'
+                      : 'I understand — continue',
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: _withdrawConsent,
-                    child: const Text('Withdraw consent and stop blocking'),
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Icon(
+                  enabled ? Icons.check_circle_outline : Icons.info_outline,
+                  size: LockinDimensions.iconControl,
+                  color: enabled ? colors.success : colors.info,
+                ),
+                const SizedBox(width: LockinSpacing.space2),
+                Expanded(
+                  child: Text(
+                    enabled
+                        ? 'Accessibility service enabled'
+                        : 'Accessibility service not enabled',
+                    style: typography.titleS.copyWith(color: colors.ink),
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing16),
-        LockinPanel(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.pause_circle_outline,
-                color: Theme.of(context).colorScheme.secondary,
+            ),
+            const SizedBox(height: LockinSpacing.space3),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: LockinDimensions.touchTarget,
               ),
-              const SizedBox(width: AppConstants.spacing12),
-              const Expanded(
-                child: Text(
-                  'Selected apps are accessible while a session is paused. Ending a session, including from the blocking screen, turns blocking off immediately.',
+              child: OutlinedButton.icon(
+                onPressed: _openingSettings ? null : _openAccessibilitySettings,
+                icon: const Icon(
+                  Icons.settings_outlined,
+                  size: LockinDimensions.iconControl,
+                ),
+                label: const Text('Open Accessibility settings'),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: LockinDimensions.touchTarget,
+                ),
+                child: TextButton(
+                  onPressed: _withdrawConsent,
+                  child: const Text('Withdraw consent and stop blocking'),
                 ),
               ),
-            ],
-          ),
-        ),
-        const LockinSectionHeading(
-          title: 'Choose apps',
-          eyebrow: 'Selected apps',
-        ),
-        LockinPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${_selectedPackages.length} selected',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppConstants.spacing12),
-              TextField(
-                controller: _searchController,
-                onChanged: (value) => setState(() => _query = value),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search installed apps',
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                          icon: const Icon(Icons.close),
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(
-            top: AppConstants.spacing8,
-            left: AppConstants.spacing8,
-            right: AppConstants.spacing8,
-          ),
-          child: Text(
-            'Home launchers, Settings, phone and emergency handlers, and apps that provide Accessibility services are excluded.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: AppConstants.spacing12),
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
-        if (apps.isEmpty)
+            ),
+          ],
+          const SizedBox(height: LockinSpacing.space6),
+          Divider(height: 1, thickness: 1, color: colors.border),
           Padding(
-            padding: const EdgeInsets.all(AppConstants.spacing24),
-            child: Text(
-              _query.isEmpty
+            padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.pause_circle_outline,
+                  size: LockinDimensions.iconControl,
+                  color: colors.inkSecondary,
+                ),
+                const SizedBox(width: LockinSpacing.space3),
+                Expanded(
+                  child: Text(
+                    'Selected apps are accessible while a session is paused. Ending a session, including from the blocking screen, turns blocking off immediately.',
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, thickness: 1, color: colors.border),
+          const LockinSectionHeading(title: 'Choose apps'),
+          Text(
+            '${_selectedPackages.length} selected',
+            style: typography.titleS.copyWith(color: colors.ink),
+          ),
+          const SizedBox(height: LockinSpacing.space3),
+          TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Search installed apps',
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+            ),
+          ),
+          const SizedBox(height: LockinSpacing.space2),
+          Text(
+            'Home launchers, Settings, phone and emergency handlers, and apps that provide Accessibility services are excluded.',
+            style: typography.bodyS.copyWith(color: colors.inkSecondary),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: LockinSpacing.space3),
+            Text(
+              _error!,
+              style: typography.bodyS.copyWith(color: colors.danger),
+            ),
+          ],
+          const SizedBox(height: LockinSpacing.space4),
+        ],
+      ),
+      sections: [
+        if (apps.isEmpty)
+          SliverToBoxAdapter(
+            child: LockinEmptyState(
+              icon: Icons.apps_outlined,
+              title: _query.isEmpty
                   ? 'No launchable apps are available to select.'
                   : 'No apps match “$_query”.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
             ),
           )
         else
-          for (final app in apps) _appTile(app),
+          SliverList.separated(
+            itemCount: apps.length,
+            separatorBuilder: (_, _) =>
+                Divider(height: 1, thickness: 1, color: colors.border),
+            itemBuilder: (context, index) =>
+                _appTile(apps[index], colors, typography, haptics),
+          ),
       ],
     );
   }
 
-  Widget _appTile(InstalledFocusApp app) {
+  Widget _appTile(
+    InstalledFocusApp app,
+    LockinColors colors,
+    LockinTypography typography,
+    bool haptics,
+  ) {
     final selected = _selectedPackages.contains(app.packageName);
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppConstants.spacing8),
-      child: AnimatedContainer(
-        duration: AppConstants.durationShort,
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primaryContainer.withValues(alpha: 0.48)
-              : scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(AppConstants.radius12),
-          border: Border.all(
-            color: selected ? scheme.primary : scheme.outlineVariant,
+    return Semantics(
+      toggled: selected,
+      label: app.label,
+      child: InkWell(
+        onTap: _saving
+            ? null
+            : () {
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                _toggleApp(app);
+              },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: LockinDimensions.touchTarget,
           ),
-        ),
-        child: ListTile(
-          enabled: !_saving,
-          onTap: () => _toggleApp(app),
-          leading: _AppIcon(packageName: app.packageName),
-          title: Text(app.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            app.packageName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 160),
-            child: Icon(
-              selected ? Icons.check_circle : Icons.circle_outlined,
-              key: ValueKey(selected),
-              color: selected ? scheme.secondary : scheme.outline,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+            child: Row(
+              children: [
+                _AppIcon(packageName: app.packageName),
+                const SizedBox(width: LockinSpacing.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        app.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.bodyL.copyWith(color: colors.ink),
+                      ),
+                      const SizedBox(height: LockinSpacing.space1),
+                      Text(
+                        app.packageName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.bodyS.copyWith(
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space2),
+                ExcludeSemantics(
+                  child: Switch.adaptive(
+                    value: selected,
+                    onChanged: _saving
+                        ? null
+                        : (_) {
+                            lockinHaptic(
+                              enabled: haptics,
+                              kind: LockinHapticKind.selection,
+                            );
+                            _toggleApp(app);
+                          },
+                  ),
+                ),
+              ],
             ),
           ),
         ),

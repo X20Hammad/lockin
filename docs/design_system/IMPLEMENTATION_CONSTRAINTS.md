@@ -740,7 +740,8 @@ The migration is intentionally phased. Each phase must leave the app working and
 
 ### Phase 4 — Focus, auth, and planning
 
-- Migrate Focus to the monochrome timer.
+- Migrate Focus to the monochrome timer. (Done in Module 1.16.)
+- Migrate Focus apps to Quiet Ledger settings-style list. (Done in Module 1.17; no tests, build, or device/app-blocking verification run.)
 - Migrate auth screens to the flat editorial form.
 - Migrate Profile and Calendar.
 - Migrate Focus apps to a settings-style list.

@@ -4,13 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:async';
 
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/providers/clock_provider.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/utils/notification_log.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../../reminders/application/reminder_providers.dart';
 import '../application/focus_controller.dart';
 import '../application/focus_providers.dart';
@@ -273,314 +278,309 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
     final controller = ref.read(focusControllerProvider.notifier);
     final remaining =
         session?.remainingSeconds(ref.watch(clockProvider).now()) ?? 0;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Immersive timer'), Text('Focus')],
-        ),
-        leading: IconButton(
-          tooltip: 'Close focus screen',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.close),
-        ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          key: const PageStorageKey('focus-screen'),
-          padding: const EdgeInsets.all(AppConstants.spacing24),
-          children: [
-            if (active || session?.status == FocusSessionStatus.completed)
-              LockinPanel(
-                accent: true,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacing16,
-                  vertical: AppConstants.spacing24,
-                ),
-                child: Column(
-                  children: [
-                    const LockinEyebrow('Deep work mode'),
-                    const SizedBox(height: AppConstants.spacing8),
-                    FocusTimerDisplay(
-                      remainingSeconds: active ? remaining : 0,
-                      totalSeconds: session!.plannedDurationSeconds,
-                      label: _mode,
-                    ),
-                    if (active) ...[
-                      const SizedBox(height: AppConstants.spacing8),
-                      Text(
-                        session.taskTitle ?? 'General focus',
-                        style: Theme.of(context).textTheme.titleLarge,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: AppConstants.spacing4),
-                      Text(
-                        session.status == FocusSessionStatus.paused
-                            ? 'Session paused'
-                            : 'Stay with this task.',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ],
-                ),
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.form,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      body: Column(
+        key: const PageStorageKey('focus-screen'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (active || session?.status == FocusSessionStatus.completed) ...[
+            if (active)
+              Text(
+                session!.taskTitle ?? 'General focus',
+                style: typography.bodyM.copyWith(color: colors.inkSecondary),
+                textAlign: TextAlign.center,
               ),
-            if (session?.status == FocusSessionStatus.completed ||
-                session?.status == FocusSessionStatus.cancelled) ...[
-              const SizedBox(height: AppConstants.spacing16),
-              FocusSessionSummary(session: session!),
-            ],
-            if (_breakActive) ...[
-              const SizedBox(height: AppConstants.spacing16),
-              LockinPanel(
-                accent: true,
-                padding: const EdgeInsets.all(AppConstants.spacing24),
-                child: Column(
-                  children: [
-                    FocusTimerDisplay(
-                      remainingSeconds: _breakRemainingSeconds,
-                      totalSeconds: _breakTotalSeconds,
-                      label: ref
-                          .read(enhancedFocusPreferencesProvider)
-                          .breakPhase,
-                    ),
-                    const SizedBox(height: AppConstants.spacing16),
-                    OutlinedButton.icon(
-                      onPressed: _skipBreak,
-                      icon: const Icon(Icons.skip_next),
-                      label: const Text('Skip break'),
-                    ),
-                  ],
-                ),
-              ),
-            ] else if (session?.status == FocusSessionStatus.completed) ...[
-              const SizedBox(height: AppConstants.spacing16),
-              LockinPanel(
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Start a short or long break, or continue with another Focus session.',
-                      ),
-                    ),
-                    FilledButton(
-                      onPressed: _startBreak,
-                      child: const Text('Start break'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: AppConstants.spacing8),
-            FocusBlockingSummary(session: session),
-            if (!active) ...[
-              if (session == null ||
-                  session.status == FocusSessionStatus.cancelled)
-                const Padding(
-                  padding: EdgeInsets.symmetric(
-                    vertical: AppConstants.spacing16,
-                  ),
-                  child: LockinEyebrow('Choose your next session'),
-                ),
-              LockinPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FocusTaskSelector(
-                      selectedId: _taskId,
-                      enabled: !active,
-                      onSelected: (id) => setState(() => _taskId = id),
-                    ),
-                    const SizedBox(height: AppConstants.spacing20),
-                    FocusDurationSelector(
-                      minutes: _minutes,
-                      customController: _customDuration,
-                      enabled: !active,
-                      onSelected: (value) => setState(() {
-                        _minutes = value;
-                        _customDuration.clear();
-                      }),
-                    ),
-                    const SizedBox(height: AppConstants.spacing16),
-                    DropdownButtonFormField<String>(
-                      initialValue: _mode,
-                      decoration: const InputDecoration(
-                        labelText: 'Session mode',
-                        prefixIcon: Icon(Icons.auto_awesome_outlined),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'Deep work',
-                          child: Text('Deep work'),
-                        ),
-                        DropdownMenuItem(value: 'Study', child: Text('Study')),
-                        DropdownMenuItem(
-                          value: 'Creative',
-                          child: Text('Creative'),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) setState(() => _mode = value);
-                      },
-                    ),
-                    const SizedBox(height: AppConstants.spacing12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<int>(
-                            initialValue: _shortBreakMinutes,
-                            decoration: const InputDecoration(
-                              labelText: 'Short break',
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 5, child: Text('5 min')),
-                              DropdownMenuItem(
-                                value: 10,
-                                child: Text('10 min'),
-                              ),
-                              DropdownMenuItem(
-                                value: 15,
-                                child: Text('15 min'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _shortBreakMinutes = value);
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: AppConstants.spacing12),
-                        Expanded(
-                          child: DropdownButtonFormField<int>(
-                            initialValue: _longBreakMinutes,
-                            decoration: const InputDecoration(
-                              labelText: 'Long break',
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 15,
-                                child: Text('15 min'),
-                              ),
-                              DropdownMenuItem(
-                                value: 20,
-                                child: Text('20 min'),
-                              ),
-                              DropdownMenuItem(
-                                value: 30,
-                                child: Text('30 min'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _longBreakMinutes = value);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppConstants.spacing12),
-                    DropdownButtonFormField<int>(
-                      initialValue: _longBreakAfter,
-                      decoration: const InputDecoration(
-                        labelText: 'Long break after',
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 2, child: Text('2 sessions')),
-                        DropdownMenuItem(value: 4, child: Text('4 sessions')),
-                        DropdownMenuItem(value: 6, child: Text('6 sessions')),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _longBreakAfter = value);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
+            if (active) const SizedBox(height: LockinSpacing.space4),
             Center(
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 240),
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(scale: animation, child: child),
-                ),
-                child: FocusControls(
-                  key: ValueKey(session?.status),
-                  session: session,
-                  busy: _busy,
-                  onStart: _start,
-                  onPause: controller.pause,
-                  onResume: controller.resume,
-                  onFinish: controller.finish,
-                  onCancel: () => _cancel(controller),
-                ),
+              child: FocusTimerDisplay(
+                remainingSeconds: active ? remaining : 0,
+                totalSeconds: session!.plannedDurationSeconds,
+                label: _mode,
               ),
             ),
-            if (_error != null || state.error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _error ?? state.error!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            if (state.blockingWarning != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppConstants.spacing8),
-                child: Text(
-                  state.blockingWarning!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            const SizedBox(height: 28),
-            const LockinSectionHeading(
-              title: 'Recent sessions',
-              eyebrow: 'History',
-            ),
-            ref
-                .watch(focusHistoryProvider)
-                .when(
-                  loading: () => const LinearProgressIndicator(),
-                  error: (_, _) => TextButton.icon(
-                    onPressed: () => ref.invalidate(focusHistoryProvider),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Session history could not load. Retry'),
+            if (active) ...[
+              const SizedBox(height: LockinSpacing.space4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (session.status == FocusSessionStatus.running) ...[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colors.info,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: LockinSpacing.space2),
+                  ],
+                  Flexible(
+                    child: Text(
+                      session.status == FocusSessionStatus.paused
+                          ? 'Paused'
+                          : 'Focus active',
+                      style: typography.bodyS.copyWith(
+                        color: colors.inkSecondary,
+                      ),
+                    ),
                   ),
-                  data: (sessions) => sessions.isEmpty
-                      ? const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text('Completed sessions will appear here.'),
-                        )
-                      : Column(
-                          children: [
-                            for (final item in sessions)
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(
-                                  item.status == FocusSessionStatus.completed
-                                      ? Icons.check_circle_outline
-                                      : Icons.cancel_outlined,
-                                ),
-                                title: Text(item.taskTitle ?? 'General focus'),
-                                subtitle: Text(
-                                  '${MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal())} · ${item.elapsedSeconds ~/ 60} min',
-                                ),
-                                trailing: Text(item.status.name),
-                              ),
-                          ],
-                        ),
-                ),
+                ],
+              ),
+            ],
           ],
-        ),
+          if (session?.status == FocusSessionStatus.completed ||
+              session?.status == FocusSessionStatus.cancelled) ...[
+            const SizedBox(height: LockinSpacing.space6),
+            FocusSessionSummary(session: session!),
+          ],
+          if (_breakActive) ...[
+            const SizedBox(height: LockinSpacing.space6),
+            Center(
+              child: FocusTimerDisplay(
+                remainingSeconds: _breakRemainingSeconds,
+                totalSeconds: _breakTotalSeconds,
+                label: ref.read(enhancedFocusPreferencesProvider).breakPhase,
+              ),
+            ),
+            const SizedBox(height: LockinSpacing.space4),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  lockinHaptic(
+                    enabled: haptics,
+                    kind: LockinHapticKind.selection,
+                  );
+                  _skipBreak();
+                },
+                icon: const Icon(Icons.skip_next),
+                label: const Text('Skip break'),
+              ),
+            ),
+          ] else if (session?.status == FocusSessionStatus.completed) ...[
+            const SizedBox(height: LockinSpacing.space6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Start a short or long break, or continue with another Focus session.',
+                    style: typography.bodyM.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space3),
+                FilledButton(
+                  onPressed: () {
+                    lockinHaptic(
+                      enabled: haptics,
+                      kind: LockinHapticKind.selection,
+                    );
+                    _startBreak();
+                  },
+                  child: const Text('Start break'),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: LockinSpacing.space6),
+          Center(
+            child: FocusControls(
+              key: ValueKey(session?.status),
+              session: session,
+              busy: _busy,
+              onStart: () {
+                lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+                _start();
+              },
+              onPause: () {
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                controller.pause();
+              },
+              onResume: () {
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                controller.resume();
+              },
+              onFinish: () {
+                lockinHaptic(enabled: haptics, success: true);
+                controller.finish();
+              },
+              onCancel: () {
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                _cancel(controller);
+              },
+            ),
+          ),
+          const SizedBox(height: LockinSpacing.space6),
+          FocusBlockingSummary(session: session),
+          if (!active) ...[
+            const SizedBox(height: LockinSpacing.space6),
+            FocusTaskSelector(
+              selectedId: _taskId,
+              enabled: !active,
+              onSelected: (id) => setState(() => _taskId = id),
+            ),
+            const SizedBox(height: LockinSpacing.space5),
+            FocusDurationSelector(
+              minutes: _minutes,
+              customController: _customDuration,
+              enabled: !active,
+              onSelected: (value) => setState(() {
+                _minutes = value;
+                _customDuration.clear();
+              }),
+            ),
+            const SizedBox(height: LockinSpacing.space4),
+            DropdownButtonFormField<String>(
+              initialValue: _mode,
+              decoration: const InputDecoration(
+                labelText: 'Session mode',
+                prefixIcon: Icon(Icons.auto_awesome_outlined),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'Deep work', child: Text('Deep work')),
+                DropdownMenuItem(value: 'Study', child: Text('Study')),
+                DropdownMenuItem(value: 'Creative', child: Text('Creative')),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _mode = value);
+              },
+            ),
+            const SizedBox(height: LockinSpacing.space3),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _shortBreakMinutes,
+                    decoration: const InputDecoration(labelText: 'Short break'),
+                    items: const [
+                      DropdownMenuItem(value: 5, child: Text('5 min')),
+                      DropdownMenuItem(value: 10, child: Text('10 min')),
+                      DropdownMenuItem(value: 15, child: Text('15 min')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _shortBreakMinutes = value);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space3),
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _longBreakMinutes,
+                    decoration: const InputDecoration(labelText: 'Long break'),
+                    items: const [
+                      DropdownMenuItem(value: 15, child: Text('15 min')),
+                      DropdownMenuItem(value: 20, child: Text('20 min')),
+                      DropdownMenuItem(value: 30, child: Text('30 min')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _longBreakMinutes = value);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: LockinSpacing.space3),
+            DropdownButtonFormField<int>(
+              initialValue: _longBreakAfter,
+              decoration: const InputDecoration(labelText: 'Long break after'),
+              items: const [
+                DropdownMenuItem(value: 2, child: Text('2 sessions')),
+                DropdownMenuItem(value: 4, child: Text('4 sessions')),
+                DropdownMenuItem(value: 6, child: Text('6 sessions')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _longBreakAfter = value);
+                }
+              },
+            ),
+          ],
+          if (_error != null || state.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: LockinSpacing.space3),
+              child: Text(
+                _error ?? state.error!,
+                textAlign: TextAlign.center,
+                style: typography.bodyS.copyWith(color: colors.danger),
+              ),
+            ),
+          if (state.blockingWarning != null)
+            Padding(
+              padding: const EdgeInsets.only(top: LockinSpacing.space2),
+              child: Text(
+                state.blockingWarning!,
+                textAlign: TextAlign.center,
+                style: typography.bodyS.copyWith(color: colors.danger),
+              ),
+            ),
+          const SizedBox(height: LockinSpacing.space6),
+          const LockinSectionHeading(title: 'Recent sessions'),
+          ref
+              .watch(focusHistoryProvider)
+              .when(
+                loading: () => const LinearProgressIndicator(),
+                error: (_, _) => LockinEmptyState(
+                  icon: Icons.error_outline,
+                  title: 'Session history could not load',
+                  actionLabel: 'Retry',
+                  onAction: () {
+                    lockinHaptic(
+                      enabled: haptics,
+                      kind: LockinHapticKind.selection,
+                    );
+                    ref.invalidate(focusHistoryProvider);
+                  },
+                  danger: true,
+                ),
+                data: (sessions) => sessions.isEmpty
+                    ? const LockinEmptyState(
+                        icon: Icons.timer_outlined,
+                        title: 'Completed sessions will appear here.',
+                      )
+                    : Column(
+                        children: [
+                          for (final item in sessions)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                item.status == FocusSessionStatus.completed
+                                    ? Icons.check_circle_outline
+                                    : Icons.cancel_outlined,
+                                size: LockinDimensions.iconControl,
+                                color:
+                                    item.status == FocusSessionStatus.completed
+                                    ? colors.success
+                                    : colors.inkSecondary,
+                              ),
+                              title: Text(item.taskTitle ?? 'General focus'),
+                              subtitle: Text(
+                                '${MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal())} · ${item.elapsedSeconds ~/ 60} min',
+                              ),
+                              trailing: Text(item.status.name),
+                            ),
+                        ],
+                      ),
+              ),
+        ],
       ),
     );
   }
