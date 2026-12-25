@@ -2,14 +2,23 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../data/open_library_service.dart';
 import '../data/study_hub_repository.dart';
 import '../domain/open_library_models.dart';
 import '../domain/saved_book.dart';
+import 'widgets/study_hub_book_widgets.dart';
+import 'widgets/study_hub_saved_book_row.dart';
+import 'widgets/study_hub_search_book_row.dart';
 
 class StudyHubScreen extends ConsumerStatefulWidget {
   const StudyHubScreen({super.key});
@@ -18,8 +27,7 @@ class StudyHubScreen extends ConsumerStatefulWidget {
   ConsumerState<StudyHubScreen> createState() => _StudyHubScreenState();
 }
 
-class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
-    with SingleTickerProviderStateMixin {
+class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
   final _search = TextEditingController();
   final Map<String, OpenLibrarySearchPage> _cache = {};
   OpenLibrarySearchPage _page = const OpenLibrarySearchPage(
@@ -30,22 +38,19 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
   bool _loadingMore = false;
   String? _error;
   int _currentPage = 1;
-  late final TabController _tabs;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabs = TabController(length: 2, vsync: this);
-  }
+  int _tabIndex = 0;
 
   @override
   void dispose() {
-    _tabs.dispose();
     _search.dispose();
     super.dispose();
   }
 
   Future<void> _searchBooks({bool loadMore = false}) async {
+    lockinHaptic(
+      enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+      kind: LockinHapticKind.light,
+    );
     final query = _search.text.trim();
     if (query.isEmpty) {
       setState(() => _error = 'Enter a title, author, or subject.');
@@ -102,175 +107,16 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final library = ref.watch(savedBooksProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Discovery'), Text('Study Hub')],
-        ),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Discover'),
-            Tab(text: 'My Library'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _buildDiscovery(),
-          library.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => const Center(
-              child: Text('Could not load the reading library.'),
-            ),
-            data: (books) => _buildLibrary(books),
-          ),
-        ],
-      ),
+  void _clearSearch() {
+    lockinHaptic(
+      enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+      kind: LockinHapticKind.light,
     );
-  }
-
-  Widget _buildDiscovery() => ListView(
-    padding: const EdgeInsets.all(AppConstants.spacing16),
-    children: [
-      TextField(
-        controller: _search,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _searchBooks(),
-        decoration: InputDecoration(
-          labelText: 'Title, author, or subject',
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: _search.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Clear',
-                  onPressed: () {
-                    _search.clear();
-                    setState(() {
-                      _page = const OpenLibrarySearchPage(books: [], total: 0);
-                      _error = null;
-                    });
-                  },
-                  icon: const Icon(Icons.close),
-                ),
-        ),
-      ),
-      const SizedBox(height: AppConstants.spacing12),
-      FilledButton.icon(
-        onPressed: _loading ? null : () => _searchBooks(),
-        icon: const Icon(Icons.travel_explore),
-        label: const Text('Search Open Library'),
-      ),
-      if (_error != null) ...[
-        const SizedBox(height: AppConstants.spacing12),
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        const SizedBox(height: AppConstants.spacing8),
-        OutlinedButton.icon(
-          onPressed: _loading ? null : () => _searchBooks(),
-          icon: const Icon(Icons.refresh),
-          label: const Text('Retry search'),
-        ),
-      ],
-      if (_loading)
-        const Padding(
-          padding: EdgeInsets.all(AppConstants.spacing24),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      else if (_search.text.trim().isNotEmpty &&
-          _page.books.isEmpty &&
-          _error == null)
-        const Padding(
-          padding: EdgeInsets.all(AppConstants.spacing24),
-          child: Text('No matching books found.', textAlign: TextAlign.center),
-        )
-      else
-        for (final book in _page.books) _SearchBookCard(book: book),
-      if (_page.books.isNotEmpty && _page.books.length < _page.total)
-        Padding(
-          padding: const EdgeInsets.all(AppConstants.spacing12),
-          child: OutlinedButton(
-            onPressed: _loadingMore ? null : () => _searchBooks(loadMore: true),
-            child: _loadingMore
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Load more'),
-          ),
-        ),
-    ],
-  );
-
-  Widget _buildLibrary(List<SavedBook> books) {
-    return ListView(
-      padding: const EdgeInsets.all(AppConstants.spacing16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spacing16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Reading goal',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                FutureBuilder<(int?, int)>(
-                  future: _readingGoalProgress(),
-                  builder: (context, snapshot) {
-                    final target = snapshot.data?.$1;
-                    final completed = snapshot.data?.$2 ?? 0;
-                    if (target == null) {
-                      return const Text('No monthly target set.');
-                    }
-                    final progress = (completed / target)
-                        .clamp(0, 1)
-                        .toDouble();
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        LinearProgressIndicator(value: progress),
-                        const SizedBox(height: AppConstants.spacing8),
-                        Text('$completed / $target books completed'),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                OutlinedButton.icon(
-                  onPressed: () => _showReadingGoal(context),
-                  icon: const Icon(Icons.flag_outlined),
-                  label: const Text('Set monthly goal'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing8),
-        if (books.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(AppConstants.spacing16),
-              child: Text(
-                'No saved books yet. Search Open Library and save a book.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          )
-        else
-          for (final book in books) _SavedBookCard(book: book),
-      ],
-    );
+    _search.clear();
+    setState(() {
+      _page = const OpenLibrarySearchPage(books: [], total: 0);
+      _error = null;
+    });
   }
 
   Future<(int?, int)> _readingGoalProgress() async {
@@ -286,17 +132,20 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
     return (target, completed);
   }
 
-  Future<void> _showReadingGoal(BuildContext context) async {
+  Future<void> _showReadingGoal() async {
+    final haptics = ref.read(interactionPreferencesProvider).hapticsEnabled;
     final now = DateTime.now();
     final periodKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}';
     final existing = await ref
         .read(studyHubRepositoryProvider)
         .getReadingGoal(periodType: 'month', periodKey: periodKey);
+    if (!mounted) return;
     final target = TextEditingController(text: existing?.toString() ?? '1');
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Monthly reading goal'),
         content: TextField(
           controller: target,
@@ -309,7 +158,10 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () {
+              lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+              Navigator.pop(dialogContext, true);
+            },
             child: const Text('Save'),
           ),
         ],
@@ -326,356 +178,373 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen>
           targetBooks: parsed,
         );
   }
-}
-
-class _SearchBookCard extends ConsumerWidget {
-  const _SearchBookCard({required this.book});
-
-  final OpenLibraryBook book;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppConstants.spacing8),
-      child: ListTile(
-        leading: _CoverImage(url: book.coverUrl, width: 44, height: 64),
-        title: Text(book.title),
-        subtitle: Text(
-          '${book.authors.join(', ').isEmpty ? 'Author unavailable' : book.authors.join(', ')}'
-          '${book.firstPublicationYear == null ? '' : ' · ${book.firstPublicationYear}'}',
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          builder: (_) => _BookDetailsSheet(book: book),
-        ),
-      ),
-    );
-  }
-}
-
-class _BookDetailsSheet extends ConsumerStatefulWidget {
-  const _BookDetailsSheet({required this.book});
-
-  final OpenLibraryBook book;
-
-  @override
-  ConsumerState<_BookDetailsSheet> createState() => _BookDetailsSheetState();
-}
-
-class _BookDetailsSheetState extends ConsumerState<_BookDetailsSheet> {
-  OpenLibraryBook? _detail;
-  bool _loading = true;
-  String? _error;
-  SavedBook? _saved;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final detail = await ref
-          .read(openLibraryServiceProvider)
-          .fetchWork(widget.book);
-      final saved = await ref
-          .read(studyHubRepositoryProvider)
-          .getSavedBook(widget.book.workKey);
-      if (!mounted) return;
-      setState(() {
-        _detail = detail;
-        _saved = saved;
-        _loading = false;
-      });
-    } on OpenLibraryException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _detail = widget.book;
-        _error = error.message;
-        _loading = false;
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final book = _detail ?? widget.book;
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppConstants.spacing16,
-          AppConstants.spacing16,
-          AppConstants.spacing16,
-          AppConstants.spacing32,
-        ),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _CoverImage(url: book.coverUrl, width: 96, height: 140),
-              const SizedBox(width: AppConstants.spacing16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      book.title,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: AppConstants.spacing8),
-                    Text(
-                      book.authors.isEmpty
-                          ? 'Author unavailable'
-                          : book.authors.join(', '),
-                    ),
-                    if (book.firstPublicationYear != null)
-                      Text('First published ${book.firstPublicationYear}'),
-                  ],
-                ),
-              ),
-            ],
+    final library = ref.watch(savedBooksProvider);
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.reading,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      scrollable: false,
+      body: CustomScrollView(
+        key: const ValueKey<String>('study_hub_scroll'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          const SliverToBoxAdapter(child: LockinPageHeader(title: 'Study Hub')),
+          SliverToBoxAdapter(child: _buildTabs(haptics)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: LockinSpacing.space4),
           ),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(AppConstants.spacing16),
-              child: LinearProgressIndicator(),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppConstants.spacing12),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          if (book.description != null) ...[
-            const LockinSectionHeading(
-              title: 'Description',
-              eyebrow: 'Open Library',
-            ),
-            Text(book.description!),
-          ],
-          if (book.subjects.isNotEmpty) ...[
-            const LockinSectionHeading(title: 'Subjects', eyebrow: 'Topics'),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final subject in book.subjects.take(10))
-                  Chip(label: Text(subject)),
-              ],
-            ),
-          ],
-          const SizedBox(height: AppConstants.spacing16),
-          OutlinedButton.icon(
-            onPressed: () => launchUrl(
-              Uri.parse(book.openLibraryUrl),
-              mode: LaunchMode.externalApplication,
-            ),
-            icon: const Icon(Icons.open_in_new),
-            label: const Text('Open in Open Library'),
-          ),
-          const SizedBox(height: AppConstants.spacing8),
-          FilledButton.icon(
-            onPressed: _saved == null
-                ? () async {
-                    await ref.read(studyHubRepositoryProvider).saveBook(book);
-                    if (mounted) {
-                      setState(() => _saved = null);
-                      Navigator.pop(context);
-                    }
-                  }
-                : () async {
-                    await ref
-                        .read(studyHubRepositoryProvider)
-                        .removeBook(book.workKey);
-                    if (mounted) Navigator.pop(context);
-                  },
-            icon: Icon(
-              _saved == null
-                  ? Icons.bookmark_add_outlined
-                  : Icons.bookmark_remove_outlined,
-            ),
-            label: Text(
-              _saved == null ? 'Save to library' : 'Remove saved book',
-            ),
+          if (_tabIndex == 0)
+            ..._discoverySlivers(context)
+          else
+            ..._librarySlivers(library),
+          const SliverPadding(
+            padding: EdgeInsets.only(bottom: LockinSpacing.space8),
           ),
         ],
       ),
     );
   }
-}
 
-class _SavedBookCard extends ConsumerWidget {
-  const _SavedBookCard({required this.book});
-
-  final SavedBook book;
-
-  Future<void> _showReadingProgress(
-    BuildContext context,
-    WidgetRef ref,
-    SavedBook book,
-  ) async {
-    final progress = TextEditingController(text: book.progressPages.toString());
-    final total = TextEditingController(
-      text: book.totalPages?.toString() ?? '',
-    );
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reading progress'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: progress,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Pages read'),
-            ),
-            TextField(
-              controller: total,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Total pages (optional)',
-              ),
-            ),
+  Widget _buildTabs(bool haptics) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 0, label: Text('Discover')),
+            ButtonSegment(value: 1, label: Text('My Library')),
           ],
+          selected: {_tabIndex},
+          onSelectionChanged: (selection) {
+            final next = selection.first;
+            if (next == _tabIndex) return;
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+            setState(() => _tabIndex = next);
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
-    if (result != true) return;
-    final pages = int.tryParse(progress.text.trim()) ?? 0;
-    final totalPages = int.tryParse(total.text.trim());
-    if (pages < 0) return;
-    await ref
-        .read(studyHubRepositoryProvider)
-        .updateSavedBook(book, progressPages: pages, totalPages: totalPages);
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final statusLabel = switch (book.status) {
-      ReadingStatus.wantToRead => 'Want to read',
-      ReadingStatus.currentlyReading => 'Currently reading',
-      ReadingStatus.completed => 'Completed',
-    };
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppConstants.spacing8),
-      child: ExpansionTile(
-        leading: _CoverImage(url: book.coverUrl, width: 44, height: 64),
-        title: Text(book.title),
-        subtitle: Text(statusLabel),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppConstants.spacing16),
+  List<Widget> _discoverySlivers(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final slivers = <Widget>[
+      SliverToBoxAdapter(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: LockinLayout.formMaxWidth,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DropdownButtonFormField<ReadingStatus>(
-                  initialValue: book.status,
-                  items: const [
-                    DropdownMenuItem(
-                      value: ReadingStatus.wantToRead,
-                      child: Text('Want to Read'),
+                _buildSearchField(context),
+                const SizedBox(height: LockinSpacing.space3),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(
+                    onPressed: _loading ? null : () => _searchBooks(),
+                    child: const Text(
+                      'Search Open Library',
+                      textAlign: TextAlign.center,
                     ),
-                    DropdownMenuItem(
-                      value: ReadingStatus.currentlyReading,
-                      child: Text('Currently Reading'),
-                    ),
-                    DropdownMenuItem(
-                      value: ReadingStatus.completed,
-                      child: Text('Completed'),
-                    ),
-                  ],
-                  onChanged: (status) async {
-                    if (status != null) {
-                      await ref
-                          .read(studyHubRepositoryProvider)
-                          .updateSavedBook(book, status: status);
-                    }
-                  },
+                  ),
                 ),
-                const SizedBox(height: AppConstants.spacing12),
-                Text(
-                  'Progress: ${book.progressPages}'
-                  '${book.totalPages == null ? ' pages' : ' / ${book.totalPages}'}',
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () =>
-                            _showReadingProgress(context, ref, book),
-                        child: const Text('Update progress'),
+                if (_error != null) ...[
+                  const SizedBox(height: LockinSpacing.space3),
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            Icons.error_outline,
+                            size: LockinDimensions.iconControl,
+                            color: colors.danger,
+                          ),
+                        ),
+                        const SizedBox(width: LockinSpacing.space2),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: typography.bodyS.copyWith(
+                              color: colors.danger,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: LockinSpacing.space2),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : () => _searchBooks(),
+                      child: const Text(
+                        'Retry search',
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                TextFormField(
-                  initialValue: book.notes ?? '',
-                  decoration: const InputDecoration(
-                    labelText: 'Personal notes',
                   ),
-                  maxLines: 3,
-                  onFieldSubmitted: (value) async {
-                    await ref
-                        .read(studyHubRepositoryProvider)
-                        .updateSavedBook(book, notes: value);
-                  },
-                ),
+                ],
               ],
             ),
           ),
-        ],
+        ),
+      ),
+    ];
+
+    if (_loading) {
+      slivers.add(
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: LockinSpacing.space6),
+            child: Center(
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: LockinSpacing.indicatorHeight,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (_search.text.trim().isNotEmpty &&
+        _page.books.isEmpty &&
+        _error == null) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'No matching books found.',
+                  textAlign: TextAlign.center,
+                  style: typography.bodyM.copyWith(color: colors.inkSecondary),
+                ),
+                const SizedBox(height: LockinSpacing.space2),
+                TextButton(onPressed: _clearSearch, child: const Text('Clear')),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else if (_page.books.isNotEmpty) {
+      slivers.add(
+        SliverPadding(
+          padding: const EdgeInsets.only(top: LockinSpacing.space4),
+          sliver: SliverList.separated(
+            itemCount: _page.books.length,
+            itemBuilder: (context, index) {
+              final book = _page.books[index];
+              return StudyHubSearchBookRow(
+                key: ValueKey<String>(book.workKey),
+                book: book,
+              );
+            },
+            separatorBuilder: (_, _) => const StudyHubBookRowDivider(),
+          ),
+        ),
+      );
+    }
+
+    if (_page.books.isNotEmpty && _page.books.length < _page.total) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: LockinSpacing.space3),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: _loadingMore
+                    ? null
+                    : () => _searchBooks(loadMore: true),
+                child: _loadingMore
+                    ? const SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: LockinSpacing.indicatorHeight,
+                        ),
+                      )
+                    : const Text('Load more', textAlign: TextAlign.center),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return slivers;
+  }
+
+  Widget _buildSearchField(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _search,
+      builder: (context, value, _) => TextField(
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _searchBooks(),
+        style: typography.bodyL.copyWith(color: colors.ink),
+        decoration: InputDecoration(
+          labelText: 'Title, author, or subject',
+          prefixIcon: Icon(
+            Icons.search,
+            size: LockinDimensions.iconControl,
+            color: colors.inkSecondary,
+          ),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear',
+                  padding: const EdgeInsets.only(right: LockinSpacing.space1),
+                  constraints: const BoxConstraints(
+                    minWidth: LockinDimensions.touchTarget,
+                    minHeight: LockinDimensions.touchTarget,
+                  ),
+                  onPressed: _clearSearch,
+                  icon: Icon(
+                    Icons.close,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
+                  ),
+                ),
+        ),
       ),
     );
   }
-}
 
-class _CoverImage extends StatelessWidget {
-  const _CoverImage({
-    required this.url,
-    required this.width,
-    required this.height,
-  });
+  List<Widget> _librarySlivers(AsyncValue<List<SavedBook>> library) {
+    return library.when(
+      loading: () => [
+        SliverList.builder(
+          itemCount: 3,
+          itemBuilder: (context, index) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const StudyHubBookRowSkeleton(),
+              if (index < 2) const StudyHubBookRowDivider(),
+            ],
+          ),
+        ),
+      ],
+      error: (_, _) => const [
+        SliverToBoxAdapter(
+          child: LockinEmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not load the reading library.',
+            danger: true,
+          ),
+        ),
+      ],
+      data: _buildLibrarySlivers,
+    );
+  }
 
-  final String? url;
-  final double width;
-  final double height;
+  List<Widget> _buildLibrarySlivers(List<SavedBook> books) {
+    final haptics = ref.read(interactionPreferencesProvider).hapticsEnabled;
+    final slivers = <Widget>[
+      SliverToBoxAdapter(child: _buildReadingGoalSection()),
+    ];
+    if (books.isEmpty) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: LockinEmptyState(
+            icon: Icons.menu_book_outlined,
+            title: 'No saved books yet.',
+            message: 'Search Open Library and save a book.',
+            actionLabel: 'Search Open Library',
+            onAction: () {
+              lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+              setState(() => _tabIndex = 0);
+            },
+          ),
+        ),
+      );
+    } else {
+      slivers.addAll([
+        const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space8)),
+        const SliverToBoxAdapter(
+          child: StudyHubSectionHeader(title: 'Saved books'),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space3)),
+        SliverList.separated(
+          itemCount: books.length,
+          itemBuilder: (context, index) {
+            final book = books[index];
+            return StudyHubSavedBookRow(
+              key: ValueKey<String>(book.workKey),
+              book: book,
+            );
+          },
+          separatorBuilder: (_, _) => const StudyHubBookRowDivider(),
+        ),
+      ]);
+    }
+    return slivers;
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: url == null || url!.isEmpty
-          ? ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              child: const Icon(Icons.menu_book_outlined),
-            )
-          : Image.network(
-              url!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                child: const Icon(Icons.menu_book_outlined),
-              ),
-            ),
+  Widget _buildReadingGoalSection() {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.read(interactionPreferencesProvider).hapticsEnabled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const StudyHubSectionHeader(title: 'Reading goal'),
+        const SizedBox(height: LockinSpacing.space3),
+        FutureBuilder<(int?, int)>(
+          future: _readingGoalProgress(),
+          builder: (context, snapshot) {
+            final target = snapshot.data?.$1;
+            final completed = snapshot.data?.$2 ?? 0;
+            if (target == null) {
+              return Text(
+                'No monthly target set.',
+                style: typography.bodyM.copyWith(color: colors.inkSecondary),
+              );
+            }
+            final progress = (completed / target).clamp(0, 1).toDouble();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LinearProgressIndicator(
+                  value: progress,
+                  minHeight: LockinSpacing.indicatorHeight,
+                  backgroundColor: colors.progressTrack,
+                  color: colors.progressFill,
+                ),
+                const SizedBox(height: LockinSpacing.space2),
+                Text(
+                  '$completed / $target books completed',
+                  style: typography.bodyS.copyWith(color: colors.inkSecondary),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: LockinSpacing.space2),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            onPressed: () {
+              lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+              _showReadingGoal();
+            },
+            child: const Text('Set monthly goal', textAlign: TextAlign.center),
+          ),
+        ),
+      ],
     );
   }
 }

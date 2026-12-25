@@ -4,8 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_repository.dart';
 import 'auth_shared.dart';
@@ -35,6 +40,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    lockinHaptic(
+      enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+      kind: LockinHapticKind.selection,
+    );
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _error = null);
     try {
@@ -66,8 +75,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final loading = ref.watch(authControllerProvider).isLoading;
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
     return AuthScreenScaffold(
-      eyebrow: 'Welcome back',
       title: 'Log in to Lockin',
       subtitle: 'Account access is prepared for a future provider. Local mode needs no account.',
       child: Form(
@@ -79,28 +89,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               controller: _emailController,
               validator: AuthValidation.email,
             ),
-            const SizedBox(height: AppConstants.spacing16),
+            const SizedBox(height: LockinSpacing.space4),
             TextFormField(
               controller: _passwordController,
               obscureText: _obscurePassword,
               autofillHints: const [AutofillHints.password],
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => loading ? null : _submit(),
+              style: typography.bodyL.copyWith(color: colors.ink),
+              cursorColor: colors.ink,
               decoration: InputDecoration(
                 labelText: 'Password',
-                prefixIcon: const Icon(Icons.lock_outline),
+                prefixIcon: Icon(
+                  Icons.lock_outline,
+                  size: LockinDimensions.iconControl,
+                  color: colors.inkSecondary,
+                ),
                 suffixIcon: IconButton(
                   tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                   onPressed: () {
+                    lockinHaptic(
+                      enabled: ref
+                          .read(interactionPreferencesProvider)
+                          .hapticsEnabled,
+                      kind: LockinHapticKind.selection,
+                    );
                     setState(() => _obscurePassword = !_obscurePassword);
                   },
                   icon: Icon(
                     _obscurePassword
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
                   ),
                 ),
               ),
+              errorBuilder: authFieldErrorBuilder,
               validator: AuthValidation.password,
             ),
             Align(
@@ -108,44 +133,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: TextButton(
                 onPressed: loading
                     ? null
-                    : () => context.push(RoutePaths.forgotPassword),
+                    : () {
+                        lockinHaptic(
+                          enabled: ref
+                              .read(interactionPreferencesProvider)
+                              .hapticsEnabled,
+                          kind: LockinHapticKind.selection,
+                        );
+                        context.push(RoutePaths.forgotPassword);
+                      },
                 child: const Text('Forgot password?'),
               ),
             ),
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              const SizedBox(height: AppConstants.spacing12),
+              const SizedBox(height: LockinSpacing.space4),
+              AuthInlineMessage(message: _error!, isError: true),
             ],
+            const SizedBox(height: LockinSpacing.space4),
             FilledButton(
               onPressed: loading ? null : _submit,
               child: loading
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const AuthLoadingIndicator(label: 'Signing in')
                   : const Text('Log in'),
             ),
-            const SizedBox(height: AppConstants.spacing12),
+            const SizedBox(height: LockinSpacing.space3),
             OutlinedButton.icon(
               onPressed: loading
                   ? null
                   : () async {
+                      lockinHaptic(
+                        enabled: ref
+                            .read(interactionPreferencesProvider)
+                            .hapticsEnabled,
+                        kind: LockinHapticKind.selection,
+                      );
                       await ref
                           .read(authControllerProvider.notifier)
                           .continueAsGuest();
                       if (context.mounted) context.go(RoutePaths.today);
                     },
-              icon: const Icon(Icons.offline_bolt_outlined),
+              icon: const Icon(
+                Icons.offline_bolt_outlined,
+                size: LockinDimensions.iconControl,
+              ),
               label: const Text('Continue in local mode'),
             ),
-            const SizedBox(height: AppConstants.spacing8),
+            const SizedBox(height: LockinSpacing.space2),
             TextButton(
               onPressed: loading
                   ? null
-                  : () => context.pushReplacement(RoutePaths.signUp),
+                  : () {
+                      lockinHaptic(
+                        enabled: ref
+                            .read(interactionPreferencesProvider)
+                            .hapticsEnabled,
+                        kind: LockinHapticKind.selection,
+                      );
+                      context.pushReplacement(RoutePaths.signUp);
+                    },
               child: const Text('Create an account'),
             ),
           ],

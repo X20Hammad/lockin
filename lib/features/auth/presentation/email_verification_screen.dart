@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../application/auth_controller.dart';
 import 'auth_shared.dart';
 
@@ -23,6 +25,10 @@ class _EmailVerificationScreenState
   bool _messageIsError = false;
 
   Future<void> _sendAgain() async {
+    lockinHaptic(
+      enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+      kind: LockinHapticKind.selection,
+    );
     setState(() {
       _message = null;
       _messageIsError = false;
@@ -43,6 +49,10 @@ class _EmailVerificationScreenState
   }
 
   Future<void> _refresh() async {
+    lockinHaptic(
+      enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+      kind: LockinHapticKind.selection,
+    );
     setState(() {
       _message = null;
       _messageIsError = false;
@@ -74,7 +84,6 @@ class _EmailVerificationScreenState
     final email = auth.user?.email ?? '';
     final loading = auth.isLoading;
     return AuthScreenScaffold(
-      eyebrow: 'Account verification',
       title: 'Verify your email',
       subtitle:
           'Check $email for the Lockin verification link. You can continue using local mode while verification is pending.',
@@ -82,35 +91,31 @@ class _EmailVerificationScreenState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_message != null) ...[
-            Text(
-              _message!,
-              style: TextStyle(
-                color: _messageIsError
-                    ? Theme.of(context).colorScheme.error
-                    : Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing12),
+            AuthInlineMessage(message: _message!, isError: _messageIsError),
+            const SizedBox(height: LockinSpacing.space4),
           ],
           FilledButton(
             onPressed: loading ? null : _refresh,
             child: loading
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const AuthLoadingIndicator(label: 'Checking verification')
                 : const Text('I verified my email'),
           ),
-          const SizedBox(height: AppConstants.spacing12),
+          const SizedBox(height: LockinSpacing.space3),
           OutlinedButton(
             onPressed: loading ? null : _sendAgain,
             child: const Text('Resend verification email'),
           ),
-          const SizedBox(height: AppConstants.spacing12),
+          const SizedBox(height: LockinSpacing.space3),
           TextButton(
             onPressed: loading
                 ? null
                 : () async {
+                    lockinHaptic(
+                      enabled: ref
+                          .read(interactionPreferencesProvider)
+                          .hapticsEnabled,
+                      kind: LockinHapticKind.selection,
+                    );
                     await ref
                         .read(authControllerProvider.notifier)
                         .continueAsGuest();
@@ -118,10 +123,17 @@ class _EmailVerificationScreenState
                   },
             child: const Text('Continue in local mode'),
           ),
+          const SizedBox(height: LockinSpacing.space2),
           TextButton(
             onPressed: loading
                 ? null
                 : () async {
+                    lockinHaptic(
+                      enabled: ref
+                          .read(interactionPreferencesProvider)
+                          .hapticsEnabled,
+                      kind: LockinHapticKind.selection,
+                    );
                     await ref.read(authControllerProvider.notifier).signOut();
                     if (context.mounted) context.go(RoutePaths.login);
                   },

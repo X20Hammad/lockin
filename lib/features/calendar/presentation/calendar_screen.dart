@@ -4,18 +4,45 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/domain/calendar_date.dart';
 import '../../../core/providers/today_provider.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../../habits/application/habit_streak_controller.dart';
 import '../../habits/application/habits_providers.dart';
+import '../../habits/domain/habit_item.dart';
 import '../../tasks/application/tasks_providers.dart';
+import '../../tasks/domain/task_item.dart';
 import '../../today/application/today_providers.dart';
 import '../application/calendar_providers.dart';
 
+/// Diameter of neutral activity dots in a calendar day cell (2-6px rule).
+const double _activityMarkerSize = 4;
+
+/// Gap between task and habit activity dots.
+const double _activityMarkerGap = 2;
+
+/// Divider inset to the text start after a 48px checkbox and 4px gap.
+const double _agendaDividerInset =
+    LockinDimensions.touchTarget + LockinSpacing.space1;
+
+/// Text scale at which the Today action wraps beneath the month row.
+const double _stackedNavigationTextScale = 1.5;
+
+/// Short Quiet Ledger `motionBase` duration for the month fade.
+const Duration _calendarMotionBase = Duration(milliseconds: 180);
+
+/// Smart monthly, weekly, and daily task and habit calendar.
 class CalendarScreen extends ConsumerWidget {
+  /// Creates the calendar screen.
   const CalendarScreen({super.key});
 
   @override
@@ -25,97 +52,114 @@ class CalendarScreen extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final tasks = ref.watch(calendarTasksProvider);
     final habits = ref.watch(calendarHabitsProvider);
+    final interactions = ref.watch(interactionPreferencesProvider);
+    final haptics = interactions.hapticsEnabled;
+    final reduceMotion =
+        interactions.reduceMotion || MediaQuery.disableAnimationsOf(context);
+    final motionDuration = reduceMotion
+        ? Duration.zero
+        : lockinAnimationDuration(context, _calendarMotionBase);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Planning'), Text('Calendar')],
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.reading,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      appBarActions: [
+        IconButton(
+          key: const ValueKey<String>('calendar-add-task'),
+          tooltip: 'Add task',
+          onPressed: () {
+            context.push('${RoutePaths.taskNewPath}?due=${selected.format()}');
+          },
+          icon: const Icon(Icons.add, size: LockinDimensions.iconNavigation),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Return to today',
-            onPressed: () =>
-                ref.read(calendarSelectedDateProvider.notifier).select(today),
-            icon: const Icon(Icons.today_outlined),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          context.push('${RoutePaths.taskNewPath}?due=${selected.format()}');
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Add task'),
-      ),
-      body: tasks.isLoading || habits.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : tasks.hasError || habits.hasError
-          ? Center(
-              child: TextButton.icon(
-                onPressed: () {
-                  ref.invalidate(allActiveTaskItemsProvider);
-                  ref.invalidate(activeHabitsProvider);
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Calendar could not load'),
-              ),
+      ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CalendarPageTitle(),
+          if (tasks.isLoading || habits.isLoading)
+            const _CalendarSkeleton()
+          else if (tasks.hasError || habits.hasError)
+            LockinEmptyState(
+              key: const ValueKey<String>('calendar-error'),
+              icon: Icons.error_outline,
+              title: 'Calendar could not load',
+              actionLabel: 'Retry',
+              onAction: () {
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                ref.invalidate(allActiveTaskItemsProvider);
+                ref.invalidate(activeHabitsProvider);
+              },
+              danger: true,
             )
-          : SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 100),
-                children: [
-                  _CalendarHeader(selected: selected, view: view, today: today),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppConstants.spacing16,
-                    ),
-                    child: SegmentedButton<CalendarView>(
-                      segments: const [
-                        ButtonSegment(
-                          value: CalendarView.month,
-                          label: Text('Month'),
-                        ),
-                        ButtonSegment(
-                          value: CalendarView.week,
-                          label: Text('Week'),
-                        ),
-                        ButtonSegment(
-                          value: CalendarView.day,
-                          label: Text('Day'),
-                        ),
-                      ],
-                      selected: {view},
-                      onSelectionChanged: (values) => ref
-                          .read(calendarViewProvider.notifier)
-                          .select(values.first),
-                    ),
+          else ...[
+            _CalendarHeader(selected: selected, view: view, today: today),
+            const SizedBox(height: LockinSpacing.space3),
+            _CalendarViewControl(view: view),
+            const SizedBox(height: LockinSpacing.space3),
+            AnimatedSwitcher(
+              duration: motionDuration,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  'calendar-content-${view.name}-'
+                  '${selected.year}-${selected.month}',
+                ),
+                child: switch (view) {
+                  CalendarView.month => _MonthView(
+                    selected: selected,
+                    today: today,
+                    tasks: tasks.value ?? const <TaskItem>[],
+                    habits: habits.value ?? const <HabitItem>[],
                   ),
-                  const SizedBox(height: AppConstants.spacing12),
-                  switch (view) {
-                    CalendarView.month => _MonthView(
-                      selected: selected,
-                      today: today,
-                      tasks: tasks.value ?? const [],
-                      habits: habits.value ?? const [],
-                    ),
-                    CalendarView.week => _WeekView(
-                      selected: selected,
-                      today: today,
-                      tasks: tasks.value ?? const [],
-                      habits: habits.value ?? const [],
-                    ),
-                    CalendarView.day => _DayAgenda(
-                      selected: selected,
-                      today: today,
-                      tasks: tasks.value ?? const [],
-                      habits: habits.value ?? const [],
-                    ),
-                  },
-                ],
+                  CalendarView.week => _WeekView(
+                    selected: selected,
+                    today: today,
+                    tasks: tasks.value ?? const <TaskItem>[],
+                    habits: habits.value ?? const <HabitItem>[],
+                  ),
+                  CalendarView.day => _DayAgenda(
+                    selected: selected,
+                    today: today,
+                    tasks: tasks.value ?? const <TaskItem>[],
+                    habits: habits.value ?? const <HabitItem>[],
+                  ),
+                },
               ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarPageTitle extends StatelessWidget {
+  const _CalendarPageTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final topPadding =
+        LockinLayout.of(context).windowClass == LockinWindowClass.compact
+        ? LockinSpacing.space5
+        : LockinSpacing.space6;
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding, bottom: LockinSpacing.space4),
+      child: Semantics(
+        header: true,
+        child: Text(
+          'Calendar',
+          style: typography.displayL.copyWith(color: colors.ink),
+        ),
+      ),
     );
   }
 }
@@ -133,39 +177,138 @@ class _CalendarHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
     final title = view == CalendarView.month
         ? '${_monthName(selected.month)} ${selected.year}'
         : selected.format();
-    return Padding(
-      padding: const EdgeInsets.all(AppConstants.spacing16),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Previous',
-            onPressed: () =>
-                ref.read(calendarSelectedDateProvider.notifier).previousMonth(),
-            icon: const Icon(Icons.chevron_left),
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+
+    void changeMonth(VoidCallback change) {
+      lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+      change();
+    }
+
+    final titleRow = Row(
+      children: [
+        IconButton(
+          key: const ValueKey<String>('calendar-previous-month'),
+          tooltip: 'Previous',
+          onPressed: () => changeMonth(
+            ref.read(calendarSelectedDateProvider.notifier).previousMonth,
           ),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+          icon: const Icon(
+            Icons.chevron_left,
+            size: LockinDimensions.iconNavigation,
           ),
-          IconButton(
-            tooltip: 'Next',
-            onPressed: () =>
-                ref.read(calendarSelectedDateProvider.notifier).nextMonth(),
-            icon: const Icon(Icons.chevron_right),
+        ),
+        Expanded(
+          child: Text(
+            title,
+            key: const ValueKey<String>('calendar-period-title'),
+            textAlign: TextAlign.center,
+            style: typography.titleM.copyWith(color: colors.ink),
           ),
-        ],
+        ),
+        IconButton(
+          key: const ValueKey<String>('calendar-next-month'),
+          tooltip: 'Next',
+          onPressed: () => changeMonth(
+            ref.read(calendarSelectedDateProvider.notifier).nextMonth,
+          ),
+          icon: const Icon(
+            Icons.chevron_right,
+            size: LockinDimensions.iconNavigation,
+          ),
+        ),
+      ],
+    );
+    final todayButton = Tooltip(
+      message: 'Return to today',
+      child: TextButton(
+        key: const ValueKey<String>('calendar-jump-today'),
+        onPressed: () => changeMonth(
+          () => ref.read(calendarSelectedDateProvider.notifier).select(today),
+        ),
+        child: const Text('Today'),
+      ),
+    );
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: LockinDimensions.touchTarget,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (textScale >= _stackedNavigationTextScale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                titleRow,
+                Align(alignment: Alignment.centerRight, child: todayButton),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: titleRow),
+              todayButton,
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _MonthView extends ConsumerWidget {
+class _CalendarViewControl extends ConsumerWidget {
+  const _CalendarViewControl({required this.view});
+
+  final CalendarView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    return SingleChildScrollView(
+      key: const ValueKey<String>('calendar-view-scroll'),
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: LockinDimensions.touchTarget,
+        ),
+        child: SegmentedButton<CalendarView>(
+          key: const ValueKey<String>('calendar-view-selector'),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment<CalendarView>(
+              value: CalendarView.month,
+              label: Text('Month'),
+            ),
+            ButtonSegment<CalendarView>(
+              value: CalendarView.week,
+              label: Text('Week'),
+            ),
+            ButtonSegment<CalendarView>(
+              value: CalendarView.day,
+              label: Text('Day'),
+            ),
+          ],
+          selected: {view},
+          onSelectionChanged: (values) {
+            if (values.isEmpty) return;
+            final next = values.first;
+            if (next == view) return;
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+            ref.read(calendarViewProvider.notifier).select(next);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthView extends StatelessWidget {
   const _MonthView({
     required this.selected,
     required this.today,
@@ -175,53 +318,60 @@ class _MonthView extends ConsumerWidget {
 
   final CalendarDate selected;
   final CalendarDate today;
-  final List<dynamic> tasks;
-  final List<dynamic> habits;
+  final List<TaskItem> tasks;
+  final List<HabitItem> habits;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final first = CalendarDate(selected.year, selected.month, 1);
     final gridStart = first.addDays(1 - first.weekday);
-    final monthName = _monthName(selected.month);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spacing16,
-        0,
-        AppConstants.spacing16,
-        AppConstants.spacing16,
-      ),
-      child: Column(
-        children: [
-          Row(
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Row(
             children: [
               for (final label in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
                 Expanded(
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: typography.overline.copyWith(
+                      color: colors.inkSecondary,
+                    ),
                   ),
                 ),
             ],
           ),
-          for (var week = 0; week < 6; week++)
-            Row(
-              children: [
-                for (var weekday = 0; weekday < 7; weekday++)
-                  Expanded(
-                    child: _MonthDay(
-                      date: gridStart.addDays(week * 7 + weekday),
-                      month: selected.month,
-                      selected: selected,
-                      today: today,
-                      tasks: tasks,
-                      habits: habits,
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
+        ),
+        const SizedBox(height: LockinSpacing.space2),
+        Column(
+          key: const ValueKey<String>('calendar-month-grid'),
+          children: [
+            for (var week = 0; week < 6; week++)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var weekday = 0; weekday < 7; weekday++)
+                      Expanded(
+                        child: _MonthDay(
+                          date: gridStart.addDays(week * 7 + weekday),
+                          month: selected.month,
+                          selected: selected,
+                          today: today,
+                          tasks: tasks,
+                          habits: habits,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -240,8 +390,8 @@ class _MonthDay extends ConsumerWidget {
   final int month;
   final CalendarDate selected;
   final CalendarDate today;
-  final List<dynamic> tasks;
-  final List<dynamic> habits;
+  final List<TaskItem> tasks;
+  final List<HabitItem> habits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -251,69 +401,94 @@ class _MonthDay extends ConsumerWidget {
     final habitCount = habits
         .where((item) => habitDueOnDate(item, date))
         .length;
+    final itemCount = taskCount + habitCount;
     final isSelected = date == selected;
     final isToday = date == today;
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppConstants.radius12),
-        onTap: () {
-          ref.read(calendarSelectedDateProvider.notifier).select(date);
-          ref.read(calendarViewProvider.notifier).select(CalendarView.day);
-        },
-        child: AnimatedContainer(
-          duration: AppConstants.durationShort,
-          height: 68,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? scheme.primaryContainer.withValues(alpha: 0.55)
-                : scheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(AppConstants.radius12),
-            border: Border.all(
-              color: isToday ? scheme.secondary : scheme.outlineVariant,
-              width: isToday ? 2 : 1,
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    final label =
+        '${_weekdayName(date.weekday)}, ${date.day} '
+        '${_monthName(date.month)} ${date.year}, '
+        '$itemCount ${itemCount == 1 ? 'item' : 'items'}'
+        '${isSelected ? ', selected' : ''}${isToday ? ', today' : ''}';
+    final dayStyle = (isSelected ? typography.labelL : typography.bodyM)
+        .copyWith(
+          color: isSelected
+              ? colors.canvas
+              : date.month == month
+              ? colors.ink
+              : colors.inkTertiary,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+    final markerColor = isSelected ? colors.canvas : colors.inkSecondary;
+
+    void selectDay() {
+      lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+      ref.read(calendarSelectedDateProvider.notifier).select(date);
+      ref.read(calendarViewProvider.notifier).select(CalendarView.day);
+    }
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      onTap: selectDay,
+      excludeSemantics: true,
+      child: Material(
+        color: isSelected ? colors.ink : colors.canvas,
+        child: InkWell(
+          onTap: selectDay,
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: LockinDimensions.calendarCellMinHeight,
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '${date.day}',
-                style: TextStyle(
-                  color: date.month == month
-                      ? scheme.onSurface
-                      : scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            padding: const EdgeInsets.all(LockinSpacing.space1),
+            decoration: BoxDecoration(
+              border: Border(
+                right: BorderSide(
+                  color: colors.border,
+                  width: LockinSpacing.hairline,
+                ),
+                bottom: BorderSide(
+                  color: colors.border,
+                  width: LockinSpacing.hairline,
                 ),
               ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            ),
+            foregroundDecoration: isToday
+                ? BoxDecoration(
+                    border: Border.all(
+                      color: isSelected ? colors.canvas : colors.ink,
+                      width: LockinSpacing.hairline,
+                    ),
+                  )
+                : null,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (taskCount > 0)
-                    Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      ),
+                  Text(
+                    '${date.day}',
+                    textAlign: TextAlign.center,
+                    style: dayStyle,
+                  ),
+                  const SizedBox(height: LockinSpacing.space1),
+                  SizedBox(
+                    height: _activityMarkerSize,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (taskCount > 0) _ActivityMarker(color: markerColor),
+                        if (taskCount > 0 && habitCount > 0)
+                          const SizedBox(width: _activityMarkerGap),
+                        if (habitCount > 0) _ActivityMarker(color: markerColor),
+                      ],
                     ),
-                  if (habitCount > 0)
-                    Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: scheme.secondary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -321,7 +496,24 @@ class _MonthDay extends ConsumerWidget {
   }
 }
 
-class _WeekView extends ConsumerWidget {
+class _ActivityMarker extends StatelessWidget {
+  const _ActivityMarker({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _activityMarkerSize,
+      height: _activityMarkerSize,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+class _WeekView extends StatelessWidget {
   const _WeekView({
     required this.selected,
     required this.today,
@@ -331,16 +523,22 @@ class _WeekView extends ConsumerWidget {
 
   final CalendarDate selected;
   final CalendarDate today;
-  final List<dynamic> tasks;
-  final List<dynamic> habits;
+  final List<TaskItem> tasks;
+  final List<HabitItem> habits;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final start = selected.addDays(1 - selected.weekday);
     return Column(
+      key: const ValueKey<String>('calendar-week-list'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const _CalendarHairline(),
         for (var index = 0; index < 7; index++)
           _WeekDay(
+            key: ValueKey<String>(
+              'calendar-week-day-${start.addDays(index).format()}',
+            ),
             date: start.addDays(index),
             selected: selected,
             today: today,
@@ -354,6 +552,7 @@ class _WeekView extends ConsumerWidget {
 
 class _WeekDay extends ConsumerWidget {
   const _WeekDay({
+    super.key,
     required this.date,
     required this.selected,
     required this.today,
@@ -364,8 +563,8 @@ class _WeekDay extends ConsumerWidget {
   final CalendarDate date;
   final CalendarDate selected;
   final CalendarDate today;
-  final List<dynamic> tasks;
-  final List<dynamic> habits;
+  final List<TaskItem> tasks;
+  final List<HabitItem> habits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -375,34 +574,104 @@ class _WeekDay extends ConsumerWidget {
     final habitCount = habits
         .where((item) => habitDueOnDate(item, date))
         .length;
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacing16,
-        vertical: AppConstants.spacing4,
-      ),
-      child: InkWell(
-        onTap: () {
-          ref.read(calendarSelectedDateProvider.notifier).select(date);
-          ref.read(calendarViewProvider.notifier).select(CalendarView.day);
-        },
-        child: Card(
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: date == today
-                  ? scheme.secondary
-                  : scheme.surfaceContainerHigh,
-              child: Text(
-                '${date.day}',
-                style: Theme.of(context).textTheme.labelLarge,
+    final isSelected = date == selected;
+    final isToday = date == today;
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    final label =
+        '${_weekdayName(date.weekday)}, ${date.day} '
+        '${_monthName(date.month)} ${date.year}, '
+        '$taskCount ${taskCount == 1 ? 'task' : 'tasks'}, '
+        '$habitCount ${habitCount == 1 ? 'habit' : 'habits'}'
+        '${isSelected ? ', selected' : ''}${isToday ? ', today' : ''}';
+
+    void selectDay() {
+      lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+      ref.read(calendarSelectedDateProvider.notifier).select(date);
+      ref.read(calendarViewProvider.notifier).select(CalendarView.day);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          selected: isSelected,
+          label: label,
+          onTap: selectDay,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: selectDay,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: LockinDimensions.taskRowMinHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: LockinSpacing.space2,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: LockinDimensions.calendarCellMinWidth,
+                      height: LockinDimensions.calendarCellMinWidth,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isSelected ? colors.ink : colors.surfaceMuted,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected
+                              ? colors.canvas
+                              : isToday
+                              ? colors.ink
+                              : colors.border,
+                          width: LockinSpacing.hairline,
+                        ),
+                      ),
+                      child: Text(
+                        '${date.day}',
+                        style: typography.labelL.copyWith(
+                          color: isSelected ? colors.canvas : colors.ink,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: LockinSpacing.space3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _weekdayName(date.weekday),
+                            style: typography.bodyL.copyWith(color: colors.ink),
+                          ),
+                          const SizedBox(height: LockinSpacing.space1),
+                          Text(
+                            '$taskCount tasks · $habitCount habits',
+                            style: typography.bodyS.copyWith(
+                              color: colors.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: LockinSpacing.space2),
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.chevron_right,
+                        size: LockinDimensions.iconControl,
+                        color: colors.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            title: Text(_weekdayName(date.weekday)),
-            subtitle: Text('$taskCount tasks · $habitCount habits'),
-            trailing: const Icon(Icons.chevron_right),
           ),
         ),
-      ),
+        const _CalendarHairline(),
+      ],
     );
   }
 }
@@ -417,8 +686,8 @@ class _DayAgenda extends ConsumerWidget {
 
   final CalendarDate selected;
   final CalendarDate today;
-  final List<dynamic> tasks;
-  final List<dynamic> habits;
+  final List<TaskItem> tasks;
+  final List<HabitItem> habits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -470,60 +739,76 @@ class _DayAgenda extends ConsumerWidget {
       }
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LockinSectionHeading(
-            title: 'Daily agenda',
-            eyebrow: selected.format(),
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final rows = <Widget Function()>[];
+    if (scheduledTasks.isEmpty && dueHabits.isEmpty) {
+      rows.add(
+        () => _CalendarInlineEmpty(
+          message: 'Nothing scheduled for ${selected.format()}.',
+        ),
+      );
+    }
+    if (scheduledTasks.isNotEmpty) {
+      for (final item in timed) {
+        final conflict = conflicts.contains(item.commitment.id);
+        rows.add(() => _ScheduledTaskTile(item: item, conflict: conflict));
+      }
+      for (final item in scheduledTasks.where(
+        (item) => item.commitment.plannedStartMinutes == null,
+      )) {
+        rows.add(() => _ScheduledTaskTile(item: item, conflict: false));
+      }
+    }
+    if (dueHabits.isNotEmpty) {
+      rows.add(
+        () => const LockinSectionHeading(title: 'Habits', eyebrow: 'Scheduled'),
+      );
+      for (final habit in dueHabits) {
+        rows.add(() => _HabitAgendaTile(habit: habit, date: selected));
+      }
+    }
+    if (overdueTasks.isNotEmpty) {
+      rows.add(
+        () => const LockinSectionHeading(
+          title: 'Overdue',
+          eyebrow: 'Needs attention',
+        ),
+      );
+      for (final item in overdueTasks.take(5)) {
+        rows.add(
+          () => _ScheduledTaskTile(item: item, conflict: false, overdue: true),
+        );
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: LockinSpacing.space3),
+        Semantics(
+          header: true,
+          child: Text(
+            'Daily agenda',
+            style: typography.titleL.copyWith(color: colors.ink),
           ),
-          if (scheduledTasks.isEmpty && dueHabits.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spacing16),
-                child: Text(
-                  'Nothing scheduled for ${selected.format()}.',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ),
-          if (scheduledTasks.isNotEmpty)
-            for (final item in timed)
-              _ScheduledTaskTile(
-                item: item,
-                conflict: conflicts.contains(item.commitment.id),
-                selectedDate: selected,
-              ),
-          for (final item in scheduledTasks.where(
-            (item) => item.commitment.plannedStartMinutes == null,
-          ))
-            _ScheduledTaskTile(
-              item: item,
-              conflict: false,
-              selectedDate: selected,
-            ),
-          if (dueHabits.isNotEmpty) ...[
-            const LockinSectionHeading(title: 'Habits', eyebrow: 'Scheduled'),
-            for (final habit in dueHabits)
-              _HabitAgendaTile(habit: habit, date: selected),
-          ],
-          if (overdueTasks.isNotEmpty) ...[
-            const LockinSectionHeading(
-              title: 'Overdue',
-              eyebrow: 'Needs attention',
-            ),
-            for (final item in overdueTasks.take(5))
-              _ScheduledTaskTile(
-                item: item,
-                conflict: false,
-                selectedDate: selected,
-                overdue: true,
-              ),
-          ],
-        ],
-      ),
+        ),
+        const SizedBox(height: LockinSpacing.space1),
+        Text(
+          selected.format(),
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
+        ),
+        const SizedBox(height: LockinSpacing.space3),
+        ListView.builder(
+          key: const ValueKey<String>('calendar-day-agenda'),
+          primary: false,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: rows.length,
+          itemBuilder: (context, index) => rows[index](),
+        ),
+      ],
     );
   }
 }
@@ -532,45 +817,112 @@ class _ScheduledTaskTile extends ConsumerWidget {
   const _ScheduledTaskTile({
     required this.item,
     required this.conflict,
-    required this.selectedDate,
     this.overdue = false,
   });
 
-  final dynamic item;
+  final TaskItem item;
   final bool conflict;
-  final CalendarDate selectedDate;
   final bool overdue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
     final commitment = item.commitment;
     final completed = item.isCompleted;
-    final start = commitment.plannedStartMinutes as int?;
-    final duration = commitment.plannedDurationMinutes as int?;
+    final start = commitment.plannedStartMinutes;
+    final duration = commitment.plannedDurationMinutes;
     final timeText = start == null
         ? 'Any time'
-        : '${_formatMinutes(start)}${duration == null ? '' : ' · ${duration} min'}';
-    return Card(
-      child: ListTile(
-        leading: Checkbox(
-          value: completed,
-          onChanged: (value) async {
-            await ref
-                .read(taskRepositoryProvider)
-                .setCompleted(commitment.id, value ?? false);
-          },
+        : '${_formatMinutes(start)}${duration == null ? '' : ' · $duration min'}';
+    final subtitle =
+        '${overdue ? 'Overdue · ' : ''}$timeText'
+        '${conflict ? ' · Schedule conflict' : ''}';
+
+    void openTask() {
+      lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+      context.push(RoutePaths.taskEditPath(commitment.id));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: LockinDimensions.taskRowMinHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space2),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: LockinDimensions.touchTarget,
+                  child: Checkbox(
+                    value: completed,
+                    semanticLabel: completed
+                        ? 'Mark ${commitment.title} open'
+                        : 'Complete ${commitment.title}',
+                    onChanged: (value) async {
+                      final next = value ?? false;
+                      lockinHaptic(enabled: haptics, success: next);
+                      await ref
+                          .read(taskRepositoryProvider)
+                          .setCompleted(commitment.id, next);
+                    },
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space1),
+                Expanded(
+                  child: InkWell(
+                    onTap: openTask,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: LockinSpacing.space2,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  commitment.title,
+                                  style: typography.bodyL.copyWith(
+                                    color: colors.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: LockinSpacing.space1),
+                                Text(
+                                  subtitle,
+                                  style: typography.bodyS.copyWith(
+                                    color: conflict
+                                        ? colors.danger
+                                        : colors.inkSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: LockinSpacing.space2),
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: LockinDimensions.iconControl,
+                              color: colors.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        title: Text(commitment.title),
-        subtitle: Text(
-          '${overdue ? 'Overdue · ' : ''}$timeText'
-          '${conflict ? ' · Schedule conflict' : ''}',
-          style: conflict
-              ? TextStyle(color: Theme.of(context).colorScheme.error)
-              : null,
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.push(RoutePaths.taskEditPath(commitment.id)),
-      ),
+        const _AgendaDivider(),
+      ],
     );
   }
 }
@@ -578,31 +930,205 @@ class _ScheduledTaskTile extends ConsumerWidget {
 class _HabitAgendaTile extends ConsumerWidget {
   const _HabitAgendaTile({required this.habit, required this.date});
 
-  final dynamic habit;
+  final HabitItem habit;
   final CalendarDate date;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
     final count = habit.countOn(date);
     final target = habit.commitment.targetCount;
     final complete = count >= target;
-    return Card(
-      child: ListTile(
-        leading: Checkbox(
-          value: complete,
-          onChanged: (value) async {
-            await ref
-                .read(habitStreakControllerProvider)
-                .setCount(
-                  habit.commitment.id,
-                  date,
-                  value == true ? target : 0,
-                );
-          },
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: LockinDimensions.habitRowMinHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: LockinDimensions.touchTarget,
+                  child: Checkbox(
+                    value: complete,
+                    semanticLabel: complete
+                        ? 'Mark ${habit.commitment.title} incomplete'
+                        : 'Complete ${habit.commitment.title}',
+                    onChanged: (value) async {
+                      lockinHaptic(enabled: haptics, success: value == true);
+                      await ref
+                          .read(habitStreakControllerProvider)
+                          .setCount(
+                            habit.commitment.id,
+                            date,
+                            value == true ? target : 0,
+                          );
+                    },
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space1),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        habit.commitment.title,
+                        style: typography.bodyL.copyWith(color: colors.ink),
+                      ),
+                      const SizedBox(height: LockinSpacing.space1),
+                      Text(
+                        complete ? 'Completed' : '$count / $target repetitions',
+                        style: typography.bodyS.copyWith(
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space2),
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.loop,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        title: Text(habit.commitment.title),
-        subtitle: Text(complete ? 'Completed' : '$count / $target repetitions'),
-        trailing: const Icon(Icons.loop),
+        const _AgendaDivider(),
+      ],
+    );
+  }
+}
+
+class _CalendarInlineEmpty extends StatelessWidget {
+  const _CalendarInlineEmpty({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              Icons.event_note_outlined,
+              size: LockinDimensions.iconControl,
+              color: colors.inkSecondary,
+            ),
+          ),
+          const SizedBox(width: LockinSpacing.space2),
+          Expanded(
+            child: Text(
+              message,
+              style: typography.bodyM.copyWith(color: colors.inkSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgendaDivider extends StatelessWidget {
+  const _AgendaDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    return Padding(
+      padding: const EdgeInsets.only(left: _agendaDividerInset),
+      child: SizedBox(
+        height: LockinSpacing.hairline,
+        child: ColoredBox(color: colors.border),
+      ),
+    );
+  }
+}
+
+class _CalendarHairline extends StatelessWidget {
+  const _CalendarHairline();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    return SizedBox(
+      height: LockinSpacing.hairline,
+      child: ColoredBox(color: colors.border),
+    );
+  }
+}
+
+class _CalendarSkeleton extends StatelessWidget {
+  const _CalendarSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading calendar',
+      child: ExcludeSemantics(
+        child: Column(
+          key: const ValueKey<String>('calendar-skeleton'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                LockinSkeleton(
+                  height: LockinDimensions.touchTarget,
+                  width: LockinDimensions.touchTarget,
+                ),
+                SizedBox(width: LockinSpacing.space2),
+                Expanded(child: LockinSkeleton(height: 20)),
+                SizedBox(width: LockinSpacing.space2),
+                LockinSkeleton(
+                  height: LockinDimensions.touchTarget,
+                  width: LockinDimensions.touchTarget,
+                ),
+              ],
+            ),
+            const SizedBox(height: LockinSpacing.space3),
+            const LockinSkeleton(height: LockinDimensions.segmentedHeight),
+            const SizedBox(height: LockinSpacing.space3),
+            Row(
+              children: [
+                for (var index = 0; index < 7; index++)
+                  const Expanded(
+                    child: Center(child: LockinSkeleton(height: 12, width: 16)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: LockinSpacing.space2),
+            for (var week = 0; week < 6; week++) ...[
+              Row(
+                children: [
+                  for (var weekday = 0; weekday < 7; weekday++) ...[
+                    if (weekday > 0)
+                      const SizedBox(width: LockinSpacing.space1),
+                    const Expanded(
+                      child: LockinSkeleton(
+                        height: LockinDimensions.calendarCellMinHeight,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (week < 5) const SizedBox(height: LockinSpacing.space1),
+            ],
+          ],
+        ),
       ),
     );
   }

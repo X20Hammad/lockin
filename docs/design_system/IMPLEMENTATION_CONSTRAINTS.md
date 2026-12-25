@@ -2,7 +2,7 @@
 
 This document records what the current codebase does, what conflicts with the Lockin 2.0 direction, and what must change in later modules. It is an audit, not an implementation plan for Module 1.1. No application code was modified for this module.
 
-## 0. Module 1.5-1.14 implementation status
+## 0. Module 1.5-1.19 implementation status
 
 **Confirmed/implemented in the mobile app:**
 
@@ -14,7 +14,7 @@ This document records what the current codebase does, what conflicts with the Lo
 - Official Archivo and Newsreader variable TTF assets were bundled with their OFL licences; static weight files could not be verified in the available download source, so this Module 1.5 implementation records that font-asset deviation rather than silently substituting a different family.
 - `test/core/theme/lockin_foundations_test.dart` covers token values, copy/lerp behavior, typography metrics, spacing/dimension constants, breakpoint boundaries, content caps, contrast, and Material theme integration.
 
-**Remaining implementation:** feature screens other than Today, Tasks, Habits, Statistics, and Settings still need migration from card, gradient, fixed-height, and old copy patterns. No feature behavior, route, database, or navigation destination structure was changed.
+**Remaining implementation:** feature screens other than Today, Tasks, Habits, Statistics, Settings, Weekly Review, Focus, Focus apps, auth, and Profile still need migration from card, gradient, fixed-height, and old copy patterns: Calendar, More Tools, Study Hub, Money Manager, and Accountability. Modules 1.17-1.19 ran only `dart format` and focused `flutter analyze` (no tests, build, or emulator run); live Firebase auth and physical-device Focus/Focus apps app-blocking remain unverified. No feature behavior, route, database, or navigation destination structure was changed.
 
 **Module 1.6 implementation status (recovery-verified 22 December 2026):**
 
@@ -66,6 +66,26 @@ This document records what the current codebase does, what conflicts with the Lo
 - Verification actually run (24 December 2026): focused Settings test passed **10/10**; focused Settings + `widget_test.dart` passed **11/11**; full `flutter test` passed **155/155**; focused `flutter analyze` on the Settings screen, `settings_row.dart`, Settings test, and `widget_test.dart` reported no issues; `dart format` reported 0 changed; full `flutter analyze` reports the same **69 pre-existing issues** (1 error in `admin/test/widget_test.dart` `MyApp`, 5 warnings, 63 info) with none in changed files. `flutter build apk --debug` succeeded; a headless `Pixel_4` Android 17 emulator verified Settings rendering, every link/auth row destination, theme/haptics/reduce-motion persistence, and OS reduce-motion disabled state. The first fresh-boot emulator launch after install showed an Android ANR dialog under heavy emulator startup/background load after the app had rendered Today; after force-stop/relaunch on the idle emulator, Settings opened and all checks above passed with no `FATAL EXCEPTION`, `ProviderException`, `core/no-app`, or Flutter exceptions in logcat.
 
 Remaining Module 1.14 limitations: no physical-device or golden/screenshot verification; haptics are verified via mocked platform channel only; the fresh-boot debug-launch ANR observation above is not root-caused and should be revisited with release/JIT-free startup checks; schema 11→12 still needs a real schema-11 copy test; full `flutter analyze` still reports the 69 pre-existing issues; remaining feature screens stay legacy.
+
+**Module 1.16 implementation status (verified 25 December 2026):**
+
+- **Focus (1.16):** `lib/features/focus/presentation/focus_screen.dart` and Focus-only widgets migrated to `LockinPage` form width and `fullScreen` bottom clearance with a monochrome 4px `CustomPaint` ring inside `RepaintBoundary`, `LockinTypography.timer` tabular numerals in `FittedBox`, discrete reduced-motion updates, non-ticking screen-reader semantics, flat 56px/48px controls, calm completion summary, flat hairline blocking summary, `LockinEmptyState` history states, and preference-aware haptics. Added 5 focused Focus tests; full `flutter test` 168/168 passed; `dart format` 0 changed; focused analyzer clean; full `flutter analyze` 57 pre-existing issues outside changed files. No routes, providers, repositories, schema, dependencies, or business rules changed; Focus app-blocking remains unverified on a physical device.
+
+**Module 1.17 implementation status (verified 25 December 2026):**
+
+- **Phase 4 progress:** Focus (Module 1.16), Focus apps (Module 1.17), auth (Module 1.18), and Profile (Module 1.19) are migrated to the Quiet Ledger; Calendar remains in Phase 4, followed by More Tools, Study Hub, Money Manager, and Accountability.
+- **Focus apps (1.17):** `lib/features/focus/presentation/focus_apps_screen.dart` uses `LockinPage` reading width and `fullScreen` bottom clearance with flat hairline-grouped rows, a lazy `SliverList.separated` app list, shared `LockinEmptyState` loading/error/unsupported/empty states, merged toggle semantics, and preference-aware haptics. No other feature screen, route, provider, repository, schema, dependency, or business rule changed.
+- **Focus apps (1.17) verification:** only `dart format` (0 changed) and focused `flutter analyze` (clean) were run. No tests, APK build, emulator run, or physical-device app-blocking verification was run for Module 1.17; Focus apps app-blocking remains unverified on a physical device, as does Focus app-blocking.
+
+**Module 1.18 implementation status (verified 25 December 2026):**
+
+- **Auth screens (1.18):** `login_screen.dart`, `signup_screen.dart`, `forgot_password_screen.dart`, `email_verification_screen.dart`, and auth-only `auth_shared.dart` migrated to `LockinPage` auth width and `fullScreen` bottom clearance with a plain-canvas editorial wordmark/title/subtitle, visible field labels, inline field/form errors with error icons and semantics, 48px controls, loading indicators, keyboard-safe scrolling, and preference-aware single haptics. Preserved auth providers/controllers, validation rules/messages, Firebase and guest/local flows, routes/redirects, autofill hints, keyboard actions, obscure/show-hide behaviour, and button/link states. No routes, providers, database, dependencies, or other feature screens changed.
+- **Auth (1.18) verification:** only `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` (clean) were run on the five changed auth files. No tests, APK build, emulator run, physical-device verification, or live Firebase auth verification was run for Module 1.18; live Firebase auth remains unverified.
+
+**Module 1.19 implementation status (verified 26 December 2026):**
+
+- **Profile (1.19):** `lib/features/profile/presentation/profile_screen.dart` uses `LockinPage` form width (max 560) and `fullScreen` bottom clearance with app-bar `Profile` detail title and no duplicate body title, body top 16/20, flat 72px monochrome avatar (`radiusFull`/circle, 1px `border`, approved image content or text-initial fallback), 16 gap to `Choose photo`/`Remove` text actions with 48px targets, and 24 below to the first form section. Sections use `titleL` `LockinFormSectionLabel` headers preserving existing copy (`Personal details`, `Personal goals`, `Focus preferences`) with 32 before/12 after for later sections and 16 between fields; visible field labels and inline validation errors include an error icon and semantics; Focus duration dropdown (15/25/45/60) and daily task goal Slider (1-10, 9 divisions) preserve existing values; full-width primary `Save profile` shows disabled/loading `Saving...` state. Gamification metadata uses flat hairline rows, 2px progress rules, outlined achievement/challenge icons, and preserved level/XP/achievement/challenge copy; load states use local skeletons and shared `LockinEmptyState` with preserved `Could not load profile.`/`Could not load preferences.` copy. Preference-aware single haptics cover image selection/removal, Focus duration changes, daily-goal changes (once at drag end), and save success. Preserved controllers initialization, provider calls, validation rules/messages, image picking/removal behaviour, offline/Firebase-unavailable and guest/authenticated states, routes, stored values/SharedPreferences keys, and snackbar copy `Profile and preferences saved.`. No Profile UI widget tests or selectors existed; no other feature screen, shared component, Settings widget, provider, domain model, repository, route, schema, dependency, or business rule changed.
+- **Profile (1.19) verification:** only `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` (clean) were run on the changed Profile Dart file. No tests, APK build, emulator run, or physical-device verification was run for Module 1.19.
 
 ## 1. Audit method
 
@@ -742,10 +762,11 @@ The migration is intentionally phased. Each phase must leave the app working and
 
 - Migrate Focus to the monochrome timer. (Done in Module 1.16.)
 - Migrate Focus apps to Quiet Ledger settings-style list. (Done in Module 1.17; no tests, build, or device/app-blocking verification run.)
-- Migrate auth screens to the flat editorial form.
-- Migrate Profile and Calendar.
-- Migrate Focus apps to a settings-style list.
+- Migrate auth screens to the flat editorial form. (Done in Module 1.18; no tests, build, emulator, or live Firebase auth verification run.)
+- Migrate Profile and Calendar. (Profile done in Module 1.19; no tests, build, or emulator run. Calendar remains.)
 - Verify focus blocking and session persistence after visual changes.
+
+**Phase 4 progress:** Focus (Module 1.16), Focus apps (Module 1.17), auth (Module 1.18), and Profile (Module 1.19) are done; Calendar remains. Focus and Focus apps app-blocking remains unverified on a physical device, live Firebase auth remains unverified, and Modules 1.17-1.19 had no tests, build, or emulator run.
 
 ### Phase 5 — Secondary tools
 

@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/widgets/lockin_motion.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_repository.dart';
 import 'auth_shared.dart';
@@ -34,6 +36,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _submit() async {
+    lockinHaptic(
+      enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+      kind: LockinHapticKind.selection,
+    );
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _error = null);
     setState(() => _sent = false);
@@ -64,7 +70,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final loading = ref.watch(authControllerProvider).isLoading;
     return AuthScreenScaffold(
-      eyebrow: 'Account recovery',
       title: 'Reset your password',
       subtitle: 'Enter the email associated with an account. Password reset will become available when authentication is connected.',
       child: Form(
@@ -76,34 +81,36 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               controller: _emailController,
               validator: AuthValidation.email,
             ),
-            const SizedBox(height: AppConstants.spacing16),
             if (_sent) ...[
-              const Text(
-                'If an account exists for that email, a password-reset link was sent.',
+              const SizedBox(height: LockinSpacing.space4),
+              const AuthInlineMessage(
+                message: 'If an account exists for that email, a password-reset link was sent.',
               ),
-              const SizedBox(height: AppConstants.spacing12),
             ],
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              const SizedBox(height: AppConstants.spacing12),
+              const SizedBox(height: LockinSpacing.space4),
+              AuthInlineMessage(message: _error!, isError: true),
             ],
+            const SizedBox(height: LockinSpacing.space4),
             FilledButton(
               onPressed: loading ? null : _submit,
               child: loading
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const AuthLoadingIndicator(label: 'Sending reset request')
                   : const Text('Send reset request'),
             ),
-            const SizedBox(height: AppConstants.spacing12),
+            const SizedBox(height: LockinSpacing.space3),
             OutlinedButton(
               onPressed: loading
                   ? null
-                  : () => context.pushReplacement(RoutePaths.login),
+                  : () {
+                      lockinHaptic(
+                        enabled: ref
+                            .read(interactionPreferencesProvider)
+                            .hapticsEnabled,
+                        kind: LockinHapticKind.selection,
+                      );
+                      context.pushReplacement(RoutePaths.login);
+                    },
               child: const Text('Back to login'),
             ),
           ],

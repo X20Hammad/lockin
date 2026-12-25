@@ -1,21 +1,29 @@
-// Profile editing, personalization, and gamification showcase.
+// Profile editing, personalization preferences, and quiet gamification metadata.
 
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../gamification/data/gamification_service.dart';
 import '../../gamification/domain/gamification_snapshot.dart';
-import '../../../core/widgets/lockin_motion.dart';
 import '../application/profile_providers.dart';
 import '../domain/lockin_profile.dart';
 import '../domain/personalization.dart';
 
+/// Full-screen profile editor for identity, goals, focus preferences, and progress.
 class ProfileScreen extends ConsumerStatefulWidget {
+  /// Creates the profile screen.
   const ProfileScreen({super.key});
 
   @override
@@ -32,6 +40,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _saving = false;
   int _focusMinutes = 25;
   int _dailyGoal = 3;
+  int? _dailyGoalBeforeDrag;
 
   @override
   void dispose() {
@@ -76,6 +85,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           );
       if (mounted) {
+        lockinHaptic(
+          enabled: ref.read(interactionPreferencesProvider).hapticsEnabled,
+          success: true,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Profile and preferences saved.')),
         );
@@ -91,233 +104,430 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final preferences = ref.watch(personalizationProvider);
     final gamification = ref.watch(gamificationSnapshotProvider);
     final auth = ref.watch(authControllerProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
+    final topPadding =
+        LockinLayout.of(context).windowClass == LockinWindowClass.compact
+        ? LockinSpacing.space4
+        : LockinSpacing.space5;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Personal'), Text('Profile')],
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.form,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      appBarTitle: 'Profile',
+      body: Padding(
+        padding: EdgeInsets.only(top: topPadding),
+        child: profile.when(
+          loading: () => const _ProfileSkeleton(),
+          error: (_, _) => const LockinEmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not load profile.',
+            danger: true,
+          ),
+          data: (profileValue) => preferences.when(
+            loading: () => const _ProfileSkeleton(),
+            error: (_, _) => const LockinEmptyState(
+              icon: Icons.error_outline,
+              title: 'Could not load preferences.',
+              danger: true,
+            ),
+            data: (preferenceValue) {
+              _initialize(profileValue, preferenceValue);
+              return _ProfileForm(
+                formKey: _formKey,
+                profile: profileValue,
+                displayName: _displayName,
+                username: _username,
+                bio: _bio,
+                goal: _goal,
+                focusMinutes: _focusMinutes,
+                dailyGoal: _dailyGoal,
+                saving: _saving,
+                isAuthenticated: auth.isAuthenticated,
+                gamification: gamification,
+                onChoosePhoto: _saving
+                    ? null
+                    : () {
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.light,
+                        );
+                        ref.read(profileProvider.notifier).selectImage();
+                      },
+                onRemovePhoto: _saving
+                    ? null
+                    : () {
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.light,
+                        );
+                        ref.read(profileProvider.notifier).removeImage();
+                      },
+                onFocusMinutesChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value == null || value == _focusMinutes) return;
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.selection,
+                        );
+                        setState(() => _focusMinutes = value);
+                      },
+                onDailyGoalDragStart: _saving
+                    ? null
+                    : (_) => _dailyGoalBeforeDrag = _dailyGoal,
+                onDailyGoalChanged: _saving
+                    ? null
+                    : (value) => setState(() => _dailyGoal = value.round()),
+                onDailyGoalDragEnd: _saving
+                    ? null
+                    : (value) {
+                        final previous = _dailyGoalBeforeDrag;
+                        _dailyGoalBeforeDrag = null;
+                        if (previous == null || value.round() == previous) {
+                          return;
+                        }
+                        lockinHaptic(
+                          enabled: haptics,
+                          kind: LockinHapticKind.selection,
+                        );
+                      },
+                onSave: _saving ? null : () => _saveProfile(profileValue),
+              );
+            },
+          ),
         ),
       ),
-      body: profile.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Could not load profile.')),
-        data: (profileValue) => preferences.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) =>
-              const Center(child: Text('Could not load preferences.')),
-          data: (preferenceValue) {
-            _initialize(profileValue, preferenceValue);
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppConstants.spacing16,
-                AppConstants.spacing8,
-                AppConstants.spacing16,
-                AppConstants.spacing32,
-              ),
-              children: [
-                LockinPanel(
-                  accent: true,
-                  child: Row(
-                    children: [
-                      _ProfileAvatar(profile: profileValue),
-                      const SizedBox(width: AppConstants.spacing16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              profileValue.displayName.isEmpty
-                                  ? 'Lockin member'
-                                  : profileValue.displayName,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            if (profileValue.username.isNotEmpty)
-                              Text(
-                                '@${profileValue.username}',
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: scheme.secondary),
-                              ),
-                            const SizedBox(height: AppConstants.spacing4),
-                            Text(
-                              auth.isAuthenticated
-                                  ? 'Authenticated account'
-                                  : 'Guest / Local account',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+    );
+  }
+}
+
+class _ProfileForm extends StatelessWidget {
+  const _ProfileForm({
+    required this.formKey,
+    required this.profile,
+    required this.displayName,
+    required this.username,
+    required this.bio,
+    required this.goal,
+    required this.focusMinutes,
+    required this.dailyGoal,
+    required this.saving,
+    required this.isAuthenticated,
+    required this.gamification,
+    required this.onChoosePhoto,
+    required this.onRemovePhoto,
+    required this.onFocusMinutesChanged,
+    required this.onDailyGoalDragStart,
+    required this.onDailyGoalChanged,
+    required this.onDailyGoalDragEnd,
+    required this.onSave,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final LockinProfile profile;
+  final TextEditingController displayName;
+  final TextEditingController username;
+  final TextEditingController bio;
+  final TextEditingController goal;
+  final int focusMinutes;
+  final int dailyGoal;
+  final bool saving;
+  final bool isAuthenticated;
+  final AsyncValue<GamificationSnapshot> gamification;
+  final VoidCallback? onChoosePhoto;
+  final VoidCallback? onRemovePhoto;
+  final ValueChanged<int?>? onFocusMinutesChanged;
+  final ValueChanged<double>? onDailyGoalDragStart;
+  final ValueChanged<double>? onDailyGoalChanged;
+  final ValueChanged<double>? onDailyGoalDragEnd;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ProfileAvatar(profile: profile),
+            const SizedBox(width: LockinSpacing.space4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    profile.displayName.isEmpty
+                        ? 'Lockin member'
+                        : profile.displayName,
+                    style: typography.titleL.copyWith(color: colors.ink),
                   ),
-                ),
-                const SizedBox(height: AppConstants.spacing12),
-                Wrap(
-                  spacing: AppConstants.spacing8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () => ref
-                                .read(profileProvider.notifier)
-                                .selectImage(),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('Choose photo'),
-                    ),
-                    if (profileValue.imagePath != null)
-                      TextButton(
-                        onPressed: _saving
-                            ? null
-                            : () => ref
-                                  .read(profileProvider.notifier)
-                                  .removeImage(),
-                        child: const Text('Remove'),
+                  if (profile.username.isNotEmpty) ...[
+                    const SizedBox(height: LockinSpacing.space1),
+                    Text(
+                      '@${profile.username}',
+                      style: typography.bodyM.copyWith(
+                        color: colors.inkSecondary,
                       ),
+                    ),
                   ],
-                ),
-                const LockinSectionHeading(
-                  title: 'Personal details',
-                  eyebrow: 'Profile',
-                ),
-                LockinPanel(
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextFormField(
-                          controller: _displayName,
-                          decoration: const InputDecoration(
-                            labelText: 'Display name',
-                            prefixIcon: Icon(Icons.badge_outlined),
-                          ),
-                          maxLength: 40,
-                          validator: (value) {
-                            final text = value?.trim() ?? '';
-                            if (text.isEmpty) return 'Enter a display name.';
-                            return null;
-                          },
-                        ),
-                        TextFormField(
-                          controller: _username,
-                          decoration: const InputDecoration(
-                            labelText: 'Username',
-                            prefixIcon: Icon(Icons.alternate_email),
-                          ),
-                          maxLength: 30,
-                          validator: (value) {
-                            final text = value?.trim() ?? '';
-                            if (text.isEmpty) return 'Enter a username.';
-                            if (!RegExp(r'^[a-zA-Z0-9_.]+$').hasMatch(text)) {
-                              return 'Use letters, numbers, dots, or underscores.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppConstants.spacing8),
-                        TextFormField(
-                          controller: _bio,
-                          decoration: const InputDecoration(
-                            labelText: 'Short bio',
-                            alignLabelWithHint: true,
-                          ),
-                          maxLines: 3,
-                          maxLength: 160,
-                        ),
-                        const SizedBox(height: AppConstants.spacing16),
-                        Text(
-                          'Personal goals',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: AppConstants.spacing8),
-                        TextFormField(
-                          controller: _goal,
-                          decoration: const InputDecoration(
-                            labelText: 'Productivity goal',
-                            hintText:
-                                'Build consistency and finish important work',
-                          ),
-                          maxLength: 160,
-                        ),
-                        const SizedBox(height: AppConstants.spacing16),
-                        Text(
-                          'Preferred Focus duration',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        DropdownButtonFormField<int>(
-                          initialValue: _focusMinutes,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.timer_outlined),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 15,
-                              child: Text('15 minutes'),
-                            ),
-                            DropdownMenuItem(
-                              value: 25,
-                              child: Text('25 minutes'),
-                            ),
-                            DropdownMenuItem(
-                              value: 45,
-                              child: Text('45 minutes'),
-                            ),
-                            DropdownMenuItem(
-                              value: 60,
-                              child: Text('60 minutes'),
-                            ),
-                          ],
-                          onChanged: _saving
-                              ? null
-                              : (value) {
-                                  if (value != null) {
-                                    setState(() => _focusMinutes = value);
-                                  }
-                                },
-                        ),
-                        const SizedBox(height: AppConstants.spacing16),
-                        Text(
-                          'Daily task goal',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        Slider(
-                          value: _dailyGoal.toDouble(),
-                          min: 1,
-                          max: 10,
-                          divisions: 9,
-                          label: '$_dailyGoal tasks',
-                          onChanged: _saving
-                              ? null
-                              : (value) {
-                                  setState(() => _dailyGoal = value.round());
-                                },
-                        ),
-                        FilledButton.icon(
-                          onPressed: _saving
-                              ? null
-                              : () => _saveProfile(profileValue),
-                          icon: const Icon(Icons.save_outlined),
-                          label: _saving
-                              ? const Text('Saving...')
-                              : const Text('Save profile'),
-                        ),
-                      ],
+                  const SizedBox(height: LockinSpacing.space1),
+                  Text(
+                    isAuthenticated
+                        ? 'Authenticated account'
+                        : 'Guest / Local account',
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
                     ),
                   ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: LockinSpacing.space4),
+        Wrap(
+          spacing: LockinSpacing.space2,
+          runSpacing: LockinSpacing.space1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: onChoosePhoto,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(
+                  LockinDimensions.touchTarget,
+                  LockinDimensions.touchTarget,
                 ),
-                gamification.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.all(AppConstants.spacing24),
-                    child: Center(child: CircularProgressIndicator()),
+              ),
+              icon: Icon(
+                Icons.photo_library_outlined,
+                size: LockinDimensions.iconControl,
+                color: colors.inkSecondary,
+              ),
+              label: const Text('Choose photo'),
+            ),
+            if (profile.imagePath != null)
+              TextButton(
+                onPressed: onRemovePhoto,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    LockinDimensions.touchTarget,
+                    LockinDimensions.touchTarget,
                   ),
-                  error: (_, _) => const SizedBox.shrink(),
-                  data: (snapshot) => _GamificationSection(snapshot: snapshot),
                 ),
-              ],
-            );
-          },
+                child: const Text('Remove'),
+              ),
+          ],
+        ),
+        const SizedBox(height: LockinSpacing.space6),
+        Form(
+          key: formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const LockinFormSectionLabel('Personal details'),
+              const SizedBox(height: LockinSpacing.space3),
+              TextFormField(
+                controller: displayName,
+                maxLength: 40,
+                style: typography.bodyL.copyWith(color: colors.ink),
+                cursorColor: colors.ink,
+                decoration: InputDecoration(
+                  labelText: 'Display name',
+                  prefixIcon: Icon(
+                    Icons.badge_outlined,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
+                  ),
+                ),
+                errorBuilder: _profileFieldErrorBuilder,
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) return 'Enter a display name.';
+                  return null;
+                },
+              ),
+              const SizedBox(height: LockinSpacing.space4),
+              TextFormField(
+                controller: username,
+                maxLength: 30,
+                style: typography.bodyL.copyWith(color: colors.ink),
+                cursorColor: colors.ink,
+                decoration: InputDecoration(
+                  labelText: 'Username',
+                  prefixIcon: Icon(
+                    Icons.alternate_email,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
+                  ),
+                ),
+                errorBuilder: _profileFieldErrorBuilder,
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) return 'Enter a username.';
+                  if (!RegExp(r'^[a-zA-Z0-9_.]+$').hasMatch(text)) {
+                    return 'Use letters, numbers, dots, or underscores.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: LockinSpacing.space4),
+              TextFormField(
+                controller: bio,
+                maxLength: 160,
+                maxLines: 3,
+                style: typography.bodyL.copyWith(color: colors.ink),
+                cursorColor: colors.ink,
+                decoration: const InputDecoration(
+                  labelText: 'Short bio',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: LockinSpacing.space8),
+              const LockinFormSectionLabel('Personal goals'),
+              const SizedBox(height: LockinSpacing.space3),
+              TextFormField(
+                controller: goal,
+                maxLength: 160,
+                style: typography.bodyL.copyWith(color: colors.ink),
+                cursorColor: colors.ink,
+                decoration: const InputDecoration(
+                  labelText: 'Productivity goal',
+                  hintText: 'Build consistency and finish important work',
+                ),
+              ),
+              const SizedBox(height: LockinSpacing.space8),
+              const LockinFormSectionLabel('Focus preferences'),
+              const SizedBox(height: LockinSpacing.space3),
+              DropdownButtonFormField<int>(
+                initialValue: focusMinutes,
+                isExpanded: true,
+                style: typography.bodyL.copyWith(color: colors.ink),
+                decoration: InputDecoration(
+                  labelText: 'Preferred Focus duration',
+                  prefixIcon: Icon(
+                    Icons.timer_outlined,
+                    size: LockinDimensions.iconControl,
+                    color: colors.inkSecondary,
+                  ),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 15, child: Text('15 minutes')),
+                  DropdownMenuItem(value: 25, child: Text('25 minutes')),
+                  DropdownMenuItem(value: 45, child: Text('45 minutes')),
+                  DropdownMenuItem(value: 60, child: Text('60 minutes')),
+                ],
+                onChanged: saving ? null : onFocusMinutesChanged,
+              ),
+              const SizedBox(height: LockinSpacing.space4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Daily task goal',
+                      style: typography.titleS.copyWith(color: colors.ink),
+                    ),
+                  ),
+                  const SizedBox(width: LockinSpacing.space2),
+                  Text(
+                    '$dailyGoal tasks',
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: LockinSpacing.space1),
+              Semantics(
+                label: 'Daily task goal',
+                child: Slider(
+                  value: dailyGoal.toDouble(),
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  label: '$dailyGoal tasks',
+                  onChangeStart: saving ? null : onDailyGoalDragStart,
+                  onChanged: saving ? null : onDailyGoalChanged,
+                  onChangeEnd: saving ? null : onDailyGoalDragEnd,
+                ),
+              ),
+              const SizedBox(height: LockinSpacing.space8),
+              FilledButton.icon(
+                onPressed: onSave,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(
+                    LockinDimensions.minButtonHeight,
+                  ),
+                ),
+                icon: saving
+                    ? SizedBox.square(
+                        dimension: LockinDimensions.iconControl,
+                        child: Semantics(
+                          label: 'Saving profile',
+                          child: ExcludeSemantics(
+                            child: CircularProgressIndicator(
+                              strokeWidth: LockinSpacing.focusRingWidth,
+                              color: colors.progressFill,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const Icon(
+                        Icons.save_outlined,
+                        size: LockinDimensions.iconControl,
+                      ),
+                label: Text(saving ? 'Saving...' : 'Save profile'),
+              ),
+            ],
+          ),
+        ),
+        gamification.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: LockinSpacing.space8),
+            child: _GamificationSkeleton(),
+          ),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (snapshot) => _GamificationSection(snapshot: snapshot),
+        ),
+      ],
+    );
+  }
+}
+
+Widget _profileFieldErrorBuilder(BuildContext context, String errorText) {
+  return _ProfileFieldError(message: errorText);
+}
+
+class _ProfileFieldError extends StatelessWidget {
+  const _ProfileFieldError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Semantics(
+      label: 'Error: $message',
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: LockinDimensions.iconInline,
+              color: colors.danger,
+            ),
+            const SizedBox(width: LockinSpacing.space1),
+            Expanded(
+              child: Text(
+                message,
+                style: typography.bodyS.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -331,12 +541,44 @@ class _ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
     final imagePath = profile.imagePath;
     final imageExists = imagePath != null && File(imagePath).existsSync();
-    return CircleAvatar(
-      radius: 36,
-      backgroundImage: imageExists ? FileImage(File(imagePath)) : null,
-      child: imageExists ? null : const Icon(Icons.person_outline, size: 36),
+    final name = profile.displayName.trim();
+    final initial = name.isEmpty
+        ? 'L'
+        : String.fromCharCode(name.runes.first).toUpperCase();
+    return Semantics(
+      image: true,
+      label: 'Profile photo',
+      child: ExcludeSemantics(
+        child: Container(
+          width: LockinDimensions.avatarLarge,
+          height: LockinDimensions.avatarLarge,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.surfaceMuted,
+            border: Border.all(
+              color: colors.border,
+              width: LockinSpacing.hairline,
+            ),
+            image: imageExists
+                ? DecorationImage(
+                    image: FileImage(File(imagePath)),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: imageExists
+              ? null
+              : Text(
+                  initial,
+                  style: typography.titleL.copyWith(color: colors.inkSecondary),
+                ),
+        ),
+      ),
     );
   }
 }
@@ -349,105 +591,326 @@ class _GamificationSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final level = snapshot.level;
-    final scheme = Theme.of(context).colorScheme;
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final progress = level.progress.isFinite
+        ? level.progress.clamp(0.0, 1.0).toDouble()
+        : 0.0;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const LockinSectionHeading(title: 'Progress', eyebrow: 'Gamification'),
-        LockinPanel(
-          accent: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.bolt, color: scheme.secondary),
-                  const SizedBox(width: AppConstants.spacing8),
-                  Text(
-                    'Level ${level.level}',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const Spacer(),
-                  Text('${level.totalXp} XP'),
-                ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                'Level ${level.level}',
+                style: typography.labelL.copyWith(color: colors.ink),
               ),
-              const SizedBox(height: AppConstants.spacing12),
-              TweenAnimationBuilder<double>(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : AppConstants.durationMedium,
-                tween: Tween(begin: 0, end: level.progress),
-                builder: (context, value, _) =>
-                    LinearProgressIndicator(value: value),
-              ),
-              const SizedBox(height: AppConstants.spacing8),
-              Text(
-                '${level.xpIntoLevel} / ${level.xpRequired} XP to Level ${level.level + 1}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+            ),
+            const SizedBox(width: LockinSpacing.space2),
+            Text(
+              '${level.totalXp} XP',
+              style: typography.bodyS.copyWith(color: colors.inkSecondary),
+            ),
+          ],
+        ),
+        const SizedBox(height: LockinSpacing.space2),
+        Semantics(
+          label: 'Level ${level.level} progress: ${(progress * 100).round()}%',
+          child: ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: LockinSpacing.indicatorHeight,
+              color: colors.progressFill,
+              backgroundColor: colors.progressTrack,
+            ),
           ),
+        ),
+        const SizedBox(height: LockinSpacing.space2),
+        Text(
+          '${level.xpIntoLevel} / ${level.xpRequired} XP to Level '
+          '${level.level + 1}',
+          style: typography.bodyS.copyWith(color: colors.inkSecondary),
         ),
         const LockinSectionHeading(
           title: 'Achievements',
           eyebrow: 'Unlocked history',
         ),
-        for (final achievement in snapshot.achievements)
-          LockinAchievementUnlock(
-            unlocked: achievement.isUnlocked,
-            child: Card(
-              child: ListTile(
-                leading: Icon(
-                  achievement.isUnlocked ? Icons.verified : Icons.lock_outline,
-                  color: achievement.isUnlocked
-                      ? scheme.secondary
-                      : scheme.onSurfaceVariant,
-                ),
-                title: Text(achievement.definition.title),
-                subtitle: Text(
-                  achievement.isUnlocked
-                      ? '${achievement.definition.description} · Unlocked ${achievement.unlockedAt}'
-                      : achievement.definition.description,
-                ),
-              ),
-            ),
-          ),
+        _QuietGroup(
+          children: [
+            for (final achievement in snapshot.achievements)
+              _AchievementRow(achievement: achievement),
+          ],
+        ),
         const LockinSectionHeading(
           title: 'Challenges',
           eyebrow: 'Actual progress',
         ),
-        for (final challenge in snapshot.challenges)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spacing16),
+        _QuietGroup(
+          children: [
+            for (final challenge in snapshot.challenges)
+              _ChallengeRow(progress: challenge),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _AchievementRow extends StatelessWidget {
+  const _AchievementRow({required this.achievement});
+
+  final AchievementState achievement;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final unlocked = achievement.isUnlocked;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: LockinDimensions.settingRowMinHeight,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                unlocked ? Icons.verified_outlined : Icons.lock_outline,
+                size: LockinDimensions.iconControl,
+                color: unlocked ? colors.ink : colors.inkSecondary,
+              ),
+            ),
+            const SizedBox(width: LockinSpacing.space2),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          challenge.definition.title,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      Text(challenge.definition.period),
-                    ],
-                  ),
-                  const SizedBox(height: AppConstants.spacing4),
-                  Text(challenge.definition.description),
-                  const SizedBox(height: AppConstants.spacing12),
-                  LinearProgressIndicator(value: challenge.progress),
-                  const SizedBox(height: AppConstants.spacing8),
                   Text(
-                    '${challenge.current} / ${challenge.definition.target}'
-                    '${challenge.completed ? ' · Complete' : ''}',
+                    achievement.definition.title,
+                    style: typography.bodyL.copyWith(color: colors.ink),
+                  ),
+                  const SizedBox(height: LockinSpacing.space1),
+                  Text(
+                    unlocked
+                        ? '${achievement.definition.description} · '
+                              'Unlocked ${achievement.unlockedAt}'
+                        : achievement.definition.description,
+                    style: typography.bodyS.copyWith(
+                      color: colors.inkSecondary,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChallengeRow extends StatelessWidget {
+  const _ChallengeRow({required this.progress});
+
+  final ChallengeProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    final value = progress.progress.isFinite
+        ? progress.progress.clamp(0.0, 1.0).toDouble()
+        : 0.0;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: LockinDimensions.settingRowMinHeight,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: LockinSpacing.space3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    progress.definition.title,
+                    style: typography.bodyL.copyWith(color: colors.ink),
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space2),
+                Text(
+                  progress.definition.period,
+                  style: typography.bodyS.copyWith(color: colors.inkSecondary),
+                ),
+              ],
+            ),
+            const SizedBox(height: LockinSpacing.space1),
+            Text(
+              progress.definition.description,
+              style: typography.bodyS.copyWith(color: colors.inkSecondary),
+            ),
+            const SizedBox(height: LockinSpacing.space2),
+            Semantics(
+              label:
+                  '${progress.definition.title} progress: '
+                  '${(value * 100).round()}%',
+              child: ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: value,
+                  minHeight: LockinSpacing.indicatorHeight,
+                  color: colors.progressFill,
+                  backgroundColor: colors.progressTrack,
+                ),
+              ),
+            ),
+            const SizedBox(height: LockinSpacing.space2),
+            Text(
+              '${progress.current} / ${progress.definition.target}'
+              '${progress.completed ? ' · Complete' : ''}',
+              style: typography.bodyS.copyWith(color: colors.inkSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuietGroup extends StatelessWidget {
+  const _QuietGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Hairline(),
+        for (var index = 0; index < children.length; index++) ...[
+          if (index > 0) const _Hairline(),
+          children[index],
+        ],
+        const _Hairline(),
       ],
+    );
+  }
+}
+
+class _Hairline extends StatelessWidget {
+  const _Hairline();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    return SizedBox(
+      height: LockinSpacing.hairline,
+      child: ColoredBox(color: colors.border),
+    );
+  }
+}
+
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading profile',
+      child: const ExcludeSemantics(
+        child: Column(
+          key: ValueKey<String>('profile-skeleton'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LockinSkeleton(
+                  height: LockinDimensions.avatarLarge,
+                  width: LockinDimensions.avatarLarge,
+                ),
+                SizedBox(width: LockinSpacing.space4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LockinSkeleton(height: 20, width: 140),
+                      SizedBox(height: LockinSpacing.space2),
+                      LockinSkeleton(height: 16, width: 100),
+                      SizedBox(height: LockinSpacing.space2),
+                      LockinSkeleton(height: 12, width: 140),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: LockinSpacing.space6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LockinSkeleton(height: 20, width: 160),
+            ),
+            SizedBox(height: LockinSpacing.space3),
+            LockinSkeleton(height: LockinDimensions.fieldHeight),
+            SizedBox(height: LockinSpacing.space4),
+            LockinSkeleton(height: LockinDimensions.fieldHeight),
+            SizedBox(height: LockinSpacing.space4),
+            LockinSkeleton(height: 96),
+            SizedBox(height: LockinSpacing.space8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LockinSkeleton(height: 20, width: 140),
+            ),
+            SizedBox(height: LockinSpacing.space3),
+            LockinSkeleton(height: LockinDimensions.fieldHeight),
+            SizedBox(height: LockinSpacing.space4),
+            LockinSkeleton(height: LockinDimensions.fieldHeight),
+            SizedBox(height: LockinSpacing.space4),
+            LockinSkeleton(height: LockinDimensions.fieldHeight),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GamificationSkeleton extends StatelessWidget {
+  const _GamificationSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading progress',
+      child: const ExcludeSemantics(
+        child: Column(
+          key: ValueKey<String>('profile-gamification-skeleton'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LockinSkeleton(height: 20, width: 140),
+            ),
+            SizedBox(height: LockinSpacing.space3),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LockinSkeleton(height: 16, width: 100),
+            ),
+            SizedBox(height: LockinSpacing.space2),
+            LockinSkeleton(height: LockinSpacing.indicatorHeight),
+            SizedBox(height: LockinSpacing.space2),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LockinSkeleton(height: 14, width: 200),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
