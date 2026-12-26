@@ -3,13 +3,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../../gamification/data/gamification_service.dart';
+import '../../gamification/domain/gamification_snapshot.dart';
 import '../application/accountability_providers.dart';
 import '../data/drift_accountability_repository.dart';
-import '../domain/accountability_models.dart';
+import 'widgets/accountability_rows.dart';
 
+/// Local-first accountability dashboard for groups and challenges.
 class AccountabilityScreen extends ConsumerWidget {
   const AccountabilityScreen({super.key});
 
@@ -18,107 +27,156 @@ class AccountabilityScreen extends ConsumerWidget {
     final groups = ref.watch(accountabilityGroupsProvider);
     final challenges = ref.watch(accountabilityChallengesProvider);
     final gamification = ref.watch(gamificationSnapshotProvider);
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Local accountability'), Text('Groups')],
+    final slivers = <Widget>[
+      const SliverToBoxAdapter(
+        child: LockinPageHeader(
+          title: 'Accountability',
+          supportingText: 'Groups and members are managed locally on this device. No participant data is synchronized or shared with real users until a cloud backend is connected.',
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showCreateGroup(context, ref),
-        icon: const Icon(Icons.add),
-        label: const Text('New group'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppConstants.spacing16,
-          AppConstants.spacing8,
-          AppConstants.spacing16,
-          100,
+      SliverToBoxAdapter(
+        child: gamification.when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (snapshot) => _PersonalContribution(snapshot: snapshot),
         ),
-        children: [
-          LockinPanel(
-            accent: true,
-            child: const Text(
-              'Groups and members are managed locally on this device. No participant data is synchronized or shared with real users until a cloud backend is connected.',
+      ),
+      const SliverToBoxAdapter(child: LockinSectionHeading(title: 'Groups')),
+      ...groups.when(
+        loading: () => const [
+          SliverToBoxAdapter(child: AccountabilitySectionSkeleton()),
+        ],
+        error: (_, _) => const [
+          SliverToBoxAdapter(
+            child: LockinEmptyState(
+              icon: Icons.error_outline,
+              title: 'Could not load local groups.',
+              danger: true,
             ),
-          ),
-          gamification.when(
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-            data: (snapshot) => Padding(
-              padding: const EdgeInsets.only(top: AppConstants.spacing16),
-              child: LockinPanel(
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.bolt,
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                    const SizedBox(width: AppConstants.spacing12),
-                    Expanded(
-                      child: Text(
-                        'Personal contribution: Level ${snapshot.level.level} · ${snapshot.level.totalXp} XP',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const LockinSectionHeading(
-            title: 'Active groups',
-            eyebrow: 'Accountability',
-          ),
-          groups.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => const Text('Could not load local groups.'),
-            data: (items) => items.isEmpty
-                ? const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(AppConstants.spacing16),
-                      child: Text(
-                        'Create a local accountability group to organize shared goals.',
-                      ),
-                    ),
-                  )
-                : Column(
-                    children: [
-                      for (final group in items) _GroupCard(group: group),
-                    ],
-                  ),
-          ),
-          const LockinSectionHeading(title: 'Challenges', eyebrow: 'Progress'),
-          challenges.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => const Text('Could not calculate challenges.'),
-            data: (items) => items.isEmpty
-                ? const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(AppConstants.spacing16),
-                      child: Text('No challenges have been created yet.'),
-                    ),
-                  )
-                : Column(
-                    children: [
-                      for (final item in items) _ChallengeCard(progress: item),
-                    ],
-                  ),
           ),
         ],
+        data: (items) => items.isEmpty
+            ? [
+                SliverToBoxAdapter(
+                  child: LockinEmptyState(
+                    icon: Icons.groups_outlined,
+                    title: 'Create a local accountability group to organize shared goals.',
+                    actionLabel: 'New group',
+                    onAction: () {
+                      lockinHaptic(
+                        enabled: haptics,
+                        kind: LockinHapticKind.light,
+                      );
+                      _showCreateGroup(context, ref, haptics);
+                    },
+                  ),
+                ),
+              ]
+            : [
+                const SliverToBoxAdapter(child: AccountabilityHairline()),
+                SliverList.separated(
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final group = items[index];
+                    return AccountabilityGroupRow(
+                      key: ValueKey<String>('accountability-group-${group.id}'),
+                      group: group,
+                    );
+                  },
+                  separatorBuilder: (_, _) => const AccountabilityHairline(),
+                ),
+                const SliverToBoxAdapter(child: AccountabilityHairline()),
+              ],
+      ),
+      const SliverToBoxAdapter(
+        child: LockinSectionHeading(title: 'Challenges'),
+      ),
+      ...challenges.when(
+        loading: () => const [
+          SliverToBoxAdapter(child: AccountabilitySectionSkeleton()),
+        ],
+        error: (_, _) => const [
+          SliverToBoxAdapter(
+            child: LockinEmptyState(
+              icon: Icons.error_outline,
+              title: 'Could not calculate challenges.',
+              danger: true,
+            ),
+          ),
+        ],
+        data: (items) => items.isEmpty
+            ? const [
+                SliverToBoxAdapter(
+                  child: LockinEmptyState(
+                    icon: Icons.flag_outlined,
+                    title: 'No challenges have been created yet.',
+                  ),
+                ),
+              ]
+            : [
+                const SliverToBoxAdapter(child: AccountabilityHairline()),
+                SliverList.separated(
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final progress = items[index];
+                    return AccountabilityChallengeRow(
+                      key: ValueKey<String>(
+                        'accountability-challenge-${progress.challenge.id}',
+                      ),
+                      progress: progress,
+                    );
+                  },
+                  separatorBuilder: (_, _) => const AccountabilityHairline(),
+                ),
+                const SliverToBoxAdapter(child: AccountabilityHairline()),
+              ],
+      ),
+      const SliverPadding(
+        padding: EdgeInsets.only(bottom: LockinSpacing.space8),
+      ),
+    ];
+
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.reading,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      scrollable: false,
+      appBarActions: [
+        IconButton(
+          key: const ValueKey<String>('accountability-add-group'),
+          tooltip: 'New group',
+          onPressed: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+            _showCreateGroup(context, ref, haptics);
+          },
+          icon: const Icon(Icons.add, size: LockinDimensions.iconNavigation),
+        ),
+      ],
+      // The expanded scroll view fills the remaining height of LockinPage's
+      // scrollable:false content column.
+      body: Expanded(
+        child: CustomScrollView(
+          key: const ValueKey<String>('accountability_scroll'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: slivers,
+        ),
       ),
     );
   }
 
-  Future<void> _showCreateGroup(BuildContext context, WidgetRef ref) async {
+  Future<void> _showCreateGroup(
+    BuildContext context,
+    WidgetRef ref,
+    bool haptics,
+  ) async {
     final name = TextEditingController();
     final description = TextEditingController();
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        constraints: const BoxConstraints(maxWidth: LockinLayout.formMaxWidth),
         title: const Text('Create local group'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -128,6 +186,7 @@ class AccountabilityScreen extends ConsumerWidget {
               decoration: const InputDecoration(labelText: 'Group name'),
               maxLength: 60,
             ),
+            const SizedBox(height: LockinSpacing.space3),
             TextField(
               controller: description,
               decoration: const InputDecoration(labelText: 'Description'),
@@ -142,7 +201,10 @@ class AccountabilityScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () {
+              lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+              Navigator.pop(dialogContext, true);
+            },
             child: const Text('Create'),
           ),
         ],
@@ -162,316 +224,33 @@ class AccountabilityScreen extends ConsumerWidget {
   }
 }
 
-class _GroupCard extends ConsumerWidget {
-  const _GroupCard({required this.group});
+class _PersonalContribution extends StatelessWidget {
+  const _PersonalContribution({required this.snapshot});
 
-  final AccountabilityGroup group;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final members = ref
-        .watch(accountabilityRepositoryProvider)
-        .watchMembers(group.id);
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.groups_outlined),
-        title: Text(group.name),
-        subtitle: Text(group.description ?? 'Local accountability group'),
-        children: [
-          StreamBuilder<List<AccountabilityMember>>(
-            stream: members,
-            builder: (context, snapshot) {
-              final items = snapshot.data ?? const <AccountabilityMember>[];
-              return Column(
-                children: [
-                  if (items.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(AppConstants.spacing16),
-                      child: Text('No local member labels added.'),
-                    ),
-                  for (final member in items)
-                    ListTile(
-                      leading: const Icon(Icons.person_outline),
-                      title: Text(member.displayName),
-                      subtitle: Text(member.role),
-                      trailing: IconButton(
-                        tooltip: 'Remove member',
-                        onPressed: () => ref
-                            .read(accountabilityRepositoryProvider)
-                            .removeMember(member.id),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextButton.icon(
-                          onPressed: () => _showAddMember(context, ref, group),
-                          icon: const Icon(Icons.person_add_outlined),
-                          label: const Text('Add member label'),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _showAddChallenge(context, ref, group),
-                        icon: const Icon(Icons.flag_outlined),
-                        label: const Text('Challenge'),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete group',
-                        onPressed: () => _deleteGroup(context, ref, group),
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showAddMember(
-    BuildContext context,
-    WidgetRef ref,
-    AccountabilityGroup group,
-  ) async {
-    final name = TextEditingController();
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add local member label'),
-        content: TextField(
-          controller: name,
-          decoration: const InputDecoration(
-            labelText: 'Name or accountability label',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    if (result == true) {
-      try {
-        await ref
-            .read(accountabilityRepositoryProvider)
-            .addMember(group.id, name.text);
-      } on ArgumentError catch (error) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(error.message.toString())));
-        }
-      }
-    }
-  }
-
-  Future<void> _showAddChallenge(
-    BuildContext context,
-    WidgetRef ref,
-    AccountabilityGroup group,
-  ) async {
-    final title = TextEditingController();
-    final description = TextEditingController();
-    final target = TextEditingController(text: '10');
-    ChallengeMetric metric = ChallengeMetric.tasks;
-    final now = DateTime.now();
-    var start = now;
-    var end = now.add(const Duration(days: 7));
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Create challenge'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: title,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                ),
-                TextField(
-                  controller: description,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-                DropdownButtonFormField<ChallengeMetric>(
-                  initialValue: metric,
-                  items: const [
-                    DropdownMenuItem(
-                      value: ChallengeMetric.tasks,
-                      child: Text('Completed tasks'),
-                    ),
-                    DropdownMenuItem(
-                      value: ChallengeMetric.habitDays,
-                      child: Text('Completed habit days'),
-                    ),
-                    DropdownMenuItem(
-                      value: ChallengeMetric.focusMinutes,
-                      child: Text('Focus minutes'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => metric = value);
-                    }
-                  },
-                ),
-                TextField(
-                  controller: target,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Target'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: start,
-                      firstDate: now.subtract(const Duration(days: 365)),
-                      lastDate: now.add(const Duration(days: 365)),
-                    );
-                    if (picked != null) {
-                      setDialogState(() => start = picked);
-                    }
-                  },
-                  child: Text(
-                    'Start: ${start.year}-${start.month}-${start.day}',
-                  ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: end,
-                      firstDate: start,
-                      lastDate: now.add(const Duration(days: 365)),
-                    );
-                    if (picked != null) {
-                      setDialogState(() => end = picked);
-                    }
-                  },
-                  child: Text('End: ${end.year}-${end.month}-${end.day}'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Create'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result == true) {
-      await ref
-          .read(accountabilityRepositoryProvider)
-          .createChallenge(
-            groupId: group.id,
-            title: title.text,
-            description: description.text,
-            metric: metric,
-            target: int.tryParse(target.text) ?? 0,
-            startDate: start,
-            endDate: end,
-          );
-    }
-  }
-
-  Future<void> _deleteGroup(
-    BuildContext context,
-    WidgetRef ref,
-    AccountabilityGroup group,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete local group?'),
-        content: const Text(
-          'Members and challenges in this group will also be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await ref.read(accountabilityRepositoryProvider).deleteGroup(group.id);
-    }
-  }
-}
-
-class _ChallengeCard extends ConsumerWidget {
-  const _ChallengeCard({required this.progress});
-
-  final AccountabilityChallengeProgress progress;
+  final GamificationSnapshot snapshot;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final challenge = progress.challenge;
-    final metricLabel = switch (challenge.metric) {
-      ChallengeMetric.tasks => 'tasks',
-      ChallengeMetric.habitDays => 'habit days',
-      ChallengeMetric.focusMinutes => 'focus minutes',
-    };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    challenge.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                Text(progress.completed ? 'Complete' : 'Active'),
-              ],
-            ),
-            if (challenge.description.isNotEmpty) ...[
-              const SizedBox(height: AppConstants.spacing4),
-              Text(challenge.description),
-            ],
-            const SizedBox(height: AppConstants.spacing12),
-            LinearProgressIndicator(value: progress.progress),
-            const SizedBox(height: AppConstants.spacing8),
-            Text(
-              '${progress.current} / ${challenge.target} $metricLabel'
-              '${progress.completed ? ' · Complete' : ''}',
-            ),
-            Text(
-              '${challenge.startDate.toLocal().year}-${challenge.startDate.toLocal().month}-${challenge.startDate.toLocal().day}'
-              ' – '
-              '${challenge.endDate.toLocal().year}-${challenge.endDate.toLocal().month}-${challenge.endDate.toLocal().day}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<LockinColors>()!;
+    final typography = Theme.of(context).extension<LockinTypography>()!;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: Icon(
+            Icons.bolt,
+            size: LockinDimensions.iconControl,
+            color: colors.inkSecondary,
+          ),
         ),
-      ),
+        const SizedBox(width: LockinSpacing.space2),
+        Expanded(
+          child: Text(
+            'Personal contribution: Level ${snapshot.level.level} · ${snapshot.level.totalXp} XP',
+            style: typography.bodyM.copyWith(color: colors.inkSecondary),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -3,10 +3,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/application/interaction_preferences.dart';
+import '../../../core/theme/lockin_colors.dart';
+import '../../../core/theme/lockin_dimensions.dart';
+import '../../../core/theme/lockin_layout.dart';
+import '../../../core/theme/lockin_spacing.dart';
+import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_components.dart';
+import '../../../core/widgets/lockin_motion.dart';
+import '../../../core/widgets/lockin_page.dart';
 import '../data/money_manager_repository.dart';
 import '../domain/money_models.dart';
+import 'widgets/money_manager_overviews.dart';
+import 'widgets/money_manager_savings_goal_row.dart';
+import 'widgets/money_manager_summary.dart';
+import 'widgets/money_manager_transaction_row.dart';
+import 'widgets/money_manager_widgets.dart';
 
 class MoneyManagerScreen extends ConsumerStatefulWidget {
   const MoneyManagerScreen({super.key});
@@ -48,51 +60,89 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
     final goals = ref.watch(savingsGoalsProvider);
     final budgets = ref.watch(moneyBudgetsProvider);
     final currency = ref.watch(moneyCurrencyProvider);
+    final haptics = ref.watch(interactionPreferencesProvider).hapticsEnabled;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [LockinEyebrow('Personal finance'), Text('Money Manager')],
-        ),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Display currency',
-            icon: const Icon(Icons.currency_exchange),
-            onSelected: (value) =>
-                ref.read(moneyCurrencyProvider.notifier).select(value),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'PKR', child: Text('PKR')),
-              PopupMenuItem(value: 'USD', child: Text('USD')),
-              PopupMenuItem(value: 'EUR', child: Text('EUR')),
-              PopupMenuItem(value: 'GBP', child: Text('GBP')),
-              PopupMenuItem(value: 'INR', child: Text('INR')),
-            ],
+    final slivers = <Widget>[
+      const SliverToBoxAdapter(child: LockinPageHeader(title: 'Money Manager')),
+      ...transactions.when(
+        loading: () => const [
+          SliverToBoxAdapter(child: MoneyManagerLoadingSkeleton()),
+        ],
+        error: (_, _) => const [
+          SliverToBoxAdapter(
+            child: LockinEmptyState(
+              icon: Icons.error_outline,
+              title: 'Could not load money records.',
+              danger: true,
+            ),
           ),
         ],
+        data: (items) => _dashboardSlivers(
+          context,
+          items,
+          goals,
+          budgets,
+          currency,
+          haptics,
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showTransactionEditor(context, null),
-        icon: const Icon(Icons.add),
-        label: const Text('Transaction'),
+      const SliverPadding(
+        padding: EdgeInsets.only(bottom: LockinSpacing.space8),
       ),
-      body: transactions.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) =>
-            const Center(child: Text('Could not load money records.')),
-        data: (items) =>
-            _buildDashboard(context, items, goals, budgets, currency),
+    ];
+
+    return LockinPage(
+      contentWidth: LockinPageContentWidth.reading,
+      bottomClearance: LockinPageBottomClearance.fullScreen,
+      scrollable: false,
+      appBarActions: [
+        PopupMenuButton<String>(
+          tooltip: 'Display currency',
+          icon: const Icon(
+            Icons.currency_exchange,
+            size: LockinDimensions.iconNavigation,
+          ),
+          onSelected: (value) {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+            ref.read(moneyCurrencyProvider.notifier).select(value);
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'PKR', child: Text('PKR')),
+            PopupMenuItem(value: 'USD', child: Text('USD')),
+            PopupMenuItem(value: 'EUR', child: Text('EUR')),
+            PopupMenuItem(value: 'GBP', child: Text('GBP')),
+            PopupMenuItem(value: 'INR', child: Text('INR')),
+          ],
+        ),
+        IconButton(
+          key: const ValueKey<String>('money-add-transaction'),
+          tooltip: 'Add transaction',
+          onPressed: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+            _showTransactionEditor(context, null);
+          },
+          icon: const Icon(Icons.add, size: LockinDimensions.iconNavigation),
+        ),
+      ],
+      // The expanded scroll view is a direct child of LockinPage's
+      // scrollable:false content column, filling the remaining height.
+      body: Expanded(
+        child: CustomScrollView(
+          key: const ValueKey<String>('money_manager_scroll'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: slivers,
+        ),
       ),
     );
   }
 
-  Widget _buildDashboard(
+  List<Widget> _dashboardSlivers(
     BuildContext context,
     List<MoneyTransaction> items,
     AsyncValue<List<SavingsGoal>> goals,
     AsyncValue<List<MoneyBudget>> budgets,
     String currency,
+    bool haptics,
   ) {
     final now = DateTime.now();
     final month = MoneyCalculations.monthKey(now);
@@ -126,214 +176,233 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       return matchesType && matchesCategory && matchesSearch;
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spacing16,
-        AppConstants.spacing8,
-        AppConstants.spacing16,
-        100,
+    return [
+      SliverToBoxAdapter(
+        child: MoneyManagerSummaryHeader(
+          notice: mixedCurrencyCount > 0
+              ? '$mixedCurrencyCount transaction(s) use another currency and are excluded from $currency totals without conversion.'
+              : null,
+          balanceText: _format(income - expenses, currency),
+          incomeText: '+${_format(income, currency)}',
+          expensesText: '-${_format(expenses, currency)}',
+          monthText: '-${_format(monthExpenses, currency)}',
+          onBudget: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+            _showBudget(context, month);
+          },
+          onSavingsGoal: () {
+            lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+            _showSavingsGoal(context);
+          },
+        ),
       ),
-      children: [
-        if (mixedCurrencyCount > 0)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spacing16),
-              child: Text(
-                '$mixedCurrencyCount transaction(s) use another currency and are excluded from $currency totals without conversion.',
-              ),
-            ),
-          ),
-        LockinPanel(
-          accent: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Current balance',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppConstants.spacing4),
-              Text(
-                _format(income - expenses, currency),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: AppConstants.spacing12),
-              Row(
-                children: [
-                  Expanded(child: Text('Income\n${_format(income, currency)}')),
-                  Expanded(
-                    child: Text('Expenses\n${_format(expenses, currency)}'),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'This month\n${_format(monthExpenses, currency)}',
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _showBudget(context, month),
-                icon: const Icon(Icons.pie_chart_outline),
-                label: const Text('Monthly budget'),
-              ),
-            ),
-            const SizedBox(width: AppConstants.spacing8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _showSavingsGoal(context),
-                icon: const Icon(Icons.savings_outlined),
-                label: const Text('Savings goal'),
-              ),
-            ),
-          ],
-        ),
-        const LockinSectionHeading(
-          title: 'Spending overview',
-          eyebrow: 'Actual records',
-        ),
-        _BudgetOverview(
+      const SliverToBoxAdapter(child: LockinFormSectionLabel('Budgets')),
+      const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space3)),
+      SliverToBoxAdapter(
+        child: MoneyManagerBudgetOverview(
           monthKey: month,
           monthExpensesMinor: monthExpenses,
           currency: currency,
         ),
-        _CategoryOverview(items: monthItems, currency: currency),
-        budgets.when(
-          loading: () => const SizedBox.shrink(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (items) => items.isEmpty
-              ? const SizedBox.shrink()
-              : Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppConstants.spacing16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Monthly budgets',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: AppConstants.spacing8),
-                        for (final budget
-                            in items
-                                .where((item) => item.currencyCode == currency)
-                                .take(12))
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(budget.monthKey),
-                            trailing: Text(
-                              '${(budget.limitMinor / 100).toStringAsFixed(2)} $currency',
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+      ),
+      SliverToBoxAdapter(
+        child: MoneyManagerCategoryOverview(
+          items: monthItems,
+          currency: currency,
         ),
-        goals.when(
-          loading: () => const SizedBox.shrink(),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (savedGoals) {
-            final matching = savedGoals
-                .where((goal) => goal.currencyCode == currency)
-                .toList(growable: false);
-            return matching.isEmpty
-                ? const SizedBox.shrink()
-                : _SavingsOverview(goals: matching, currency: currency);
-          },
-        ),
-        const LockinSectionHeading(
-          title: 'Transactions',
-          eyebrow: 'Search and filter',
-        ),
-        TextField(
+      ),
+      ..._budgetListSlivers(budgets, currency),
+      ..._savingsSlivers(goals, currency),
+      const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space8)),
+      const SliverToBoxAdapter(child: LockinFormSectionLabel('Transactions')),
+      const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space3)),
+      SliverToBoxAdapter(
+        child: TextField(
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             labelText: 'Search',
-            prefixIcon: const Icon(Icons.search),
+            prefixIcon: Icon(Icons.search),
           ),
         ),
-        const SizedBox(height: AppConstants.spacing8),
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: _filter,
-                decoration: const InputDecoration(labelText: 'Type'),
-                items: const [
-                  DropdownMenuItem(value: 'All', child: Text('All')),
-                  DropdownMenuItem(value: 'Income', child: Text('Income')),
-                  DropdownMenuItem(value: 'Expense', child: Text('Expense')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _filter = value);
-                },
-              ),
-            ),
-            const SizedBox(width: AppConstants.spacing8),
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: _categoryFilter,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: [
-                  const DropdownMenuItem(value: 'All', child: Text('All')),
-                  for (final category in [
-                    ...MoneyManagerRepository.expenseCategories,
-                    ...MoneyManagerRepository.incomeCategories,
-                  ].toSet())
-                    DropdownMenuItem(value: category, child: Text(category)),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _categoryFilter = value);
-                  }
-                },
-              ),
-            ),
-          ],
+      ),
+      const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space2)),
+      SliverToBoxAdapter(child: _buildFilters(haptics)),
+      const SliverToBoxAdapter(child: SizedBox(height: LockinSpacing.space2)),
+      if (filtered.isEmpty)
+        SliverToBoxAdapter(
+          child: LockinEmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: 'No transactions match the current filters.',
+            actionLabel: 'Add transaction',
+            onAction: () {
+              lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+              _showTransactionEditor(context, null);
+            },
+          ),
+        )
+      else
+        SliverList.separated(
+          itemCount: filtered.length,
+          itemBuilder: (context, index) {
+            final transaction = filtered[index];
+            final amountText = _format(
+              transaction.type == MoneyTransactionType.income
+                  ? transaction.amountMinor
+                  : -transaction.amountMinor,
+              transaction.currencyCode,
+            );
+            final signedAmountText =
+                transaction.type == MoneyTransactionType.income
+                ? '+$amountText'
+                : amountText;
+            return MoneyManagerTransactionRow(
+              key: ValueKey<String>('money-transaction-${transaction.id}'),
+              transaction: transaction,
+              amountText: signedAmountText,
+              onTap: () {
+                lockinHaptic(
+                  enabled: haptics,
+                  kind: LockinHapticKind.selection,
+                );
+                _showTransactionEditor(context, transaction);
+              },
+            );
+          },
+          separatorBuilder: (_, _) => const MoneyManagerRowDivider(),
         ),
-        const SizedBox(height: AppConstants.spacing8),
-        if (filtered.isEmpty)
-          const Card(
+    ];
+  }
+
+  List<Widget> _budgetListSlivers(
+    AsyncValue<List<MoneyBudget>> budgets,
+    String currency,
+  ) {
+    return budgets.when(
+      loading: () => const <Widget>[],
+      error: (_, _) => const <Widget>[],
+      data: (items) {
+        final matching = items
+            .where((item) => item.currencyCode == currency)
+            .take(12)
+            .toList(growable: false);
+        if (matching.isEmpty) return const <Widget>[];
+        return [
+          const SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.all(AppConstants.spacing16),
-              child: Text('No transactions match the current filters.'),
+              padding: EdgeInsets.only(top: LockinSpacing.space4),
+              child: MoneyManagerSubheading(title: 'Monthly budgets'),
             ),
-          )
-        else
-          for (final transaction in filtered)
-            Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  child: Icon(
-                    transaction.type == MoneyTransactionType.income
-                        ? Icons.south_west
-                        : Icons.north_east,
-                  ),
-                ),
-                title: Text(transaction.category),
-                subtitle: Text(
-                  '${transaction.date.year}-${transaction.date.month.toString().padLeft(2, '0')}-${transaction.date.day.toString().padLeft(2, '0')}'
-                  '${transaction.description == null ? '' : ' · ${transaction.description}'}',
-                ),
-                trailing: Text(
-                  _format(
-                    transaction.type == MoneyTransactionType.income
-                        ? transaction.amountMinor
-                        : -transaction.amountMinor,
-                    transaction.currencyCode,
-                  ),
-                ),
-                onTap: () => _showTransactionEditor(context, transaction),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: LockinSpacing.space2),
+          ),
+          SliverList.separated(
+            itemCount: matching.length,
+            itemBuilder: (context, index) => MoneyManagerMonthlyBudgetRow(
+              key: ValueKey<String>(
+                'money-budget-${matching[index].monthKey}-${matching[index].currencyCode}',
               ),
+              budget: matching[index],
+              currency: currency,
             ),
+            separatorBuilder: (_, _) => const MoneyManagerRowDivider(),
+          ),
+        ];
+      },
+    );
+  }
+
+  List<Widget> _savingsSlivers(
+    AsyncValue<List<SavingsGoal>> goals,
+    String currency,
+  ) {
+    return goals.when(
+      loading: () => const <Widget>[],
+      error: (_, _) => const <Widget>[],
+      data: (savedGoals) {
+        final matching = savedGoals
+            .where((goal) => goal.currencyCode == currency)
+            .toList(growable: false);
+        if (matching.isEmpty) return const <Widget>[];
+        return [
+          const SliverToBoxAdapter(
+            child: SizedBox(height: LockinSpacing.space8),
+          ),
+          const SliverToBoxAdapter(
+            child: LockinFormSectionLabel('Savings goals'),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: LockinSpacing.space3),
+          ),
+          SliverList.separated(
+            itemCount: matching.length,
+            itemBuilder: (context, index) => MoneyManagerSavingsGoalRow(
+              key: ValueKey<String>('money-goal-${matching[index].id}'),
+              goal: matching[index],
+              currency: currency,
+            ),
+            separatorBuilder: (_, _) => const MoneyManagerRowDivider(),
+          ),
+        ];
+      },
+    );
+  }
+
+  Widget _buildFilters(bool haptics) {
+    final stackFilters =
+        MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
+        MediaQuery.sizeOf(context).width <= 320;
+    final typeField = DropdownButtonFormField<String>(
+      initialValue: _filter,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Type'),
+      items: const [
+        DropdownMenuItem(value: 'All', child: Text('All')),
+        DropdownMenuItem(value: 'Income', child: Text('Income')),
+        DropdownMenuItem(value: 'Expense', child: Text('Expense')),
+      ],
+      onChanged: (value) {
+        if (value != null) {
+          lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+          setState(() => _filter = value);
+        }
+      },
+    );
+    final categoryField = DropdownButtonFormField<String>(
+      initialValue: _categoryFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Category'),
+      items: [
+        const DropdownMenuItem(value: 'All', child: Text('All')),
+        for (final category in {
+          ...MoneyManagerRepository.expenseCategories,
+          ...MoneyManagerRepository.incomeCategories,
+        })
+          DropdownMenuItem(value: category, child: Text(category)),
+      ],
+      onChanged: (value) {
+        if (value != null) {
+          lockinHaptic(enabled: haptics, kind: LockinHapticKind.selection);
+          setState(() => _categoryFilter = value);
+        }
+      },
+    );
+    if (stackFilters) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          typeField,
+          const SizedBox(height: LockinSpacing.space2),
+          categoryField,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: typeField),
+        const SizedBox(width: LockinSpacing.space2),
+        Expanded(child: categoryField),
       ],
     );
   }
@@ -342,6 +411,8 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
     BuildContext context,
     MoneyTransaction? transaction,
   ) async {
+    final haptics = ref.read(interactionPreferencesProvider).hapticsEnabled;
+    final messenger = ScaffoldMessenger.of(context);
     MoneyTransactionType type =
         transaction?.type ?? MoneyTransactionType.expense;
     var category =
@@ -350,7 +421,7 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
     final amount = TextEditingController(
       text: transaction == null
           ? ''
-          : '${(transaction.amountMinor / 100).toStringAsFixed(2)}',
+          : (transaction.amountMinor / 100).toStringAsFixed(2),
     );
     final description = TextEditingController(
       text: transaction?.description ?? '',
@@ -359,122 +430,155 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: AppConstants.spacing16,
-            right: AppConstants.spacing16,
-            top: AppConstants.spacing16,
-            bottom:
-                MediaQuery.viewInsetsOf(context).bottom +
-                AppConstants.spacing16,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  transaction == null ? 'Add transaction' : 'Edit transaction',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppConstants.spacing12),
-                SegmentedButton<MoneyTransactionType>(
-                  segments: const [
-                    ButtonSegment(
-                      value: MoneyTransactionType.income,
-                      label: Text('Income'),
-                    ),
-                    ButtonSegment(
-                      value: MoneyTransactionType.expense,
-                      label: Text('Expense'),
-                    ),
-                  ],
-                  selected: {type},
-                  onSelectionChanged: (values) {
-                    setSheetState(() {
-                      type = values.first;
-                      category = type == MoneyTransactionType.income
-                          ? MoneyManagerRepository.incomeCategories.first
-                          : MoneyManagerRepository.expenseCategories.first;
-                    });
-                  },
-                ),
-                const SizedBox(height: AppConstants.spacing12),
-                TextField(
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(labelText: 'Amount'),
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: [
-                    for (final item
-                        in type == MoneyTransactionType.income
-                            ? MoneyManagerRepository.incomeCategories
-                            : MoneyManagerRepository.expenseCategories)
-                      DropdownMenuItem(value: item, child: Text(item)),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setSheetState(() => category = value);
-                    }
-                  },
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                TextField(
-                  controller: description,
-                  decoration: const InputDecoration(
-                    labelText: 'Description (optional)',
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: date,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                    );
-                    if (picked != null) {
-                      setSheetState(() => date = picked);
-                    }
-                  },
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spacing12),
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                  child: Text(transaction == null ? 'Save' : 'Update'),
-                ),
-                if (transaction != null)
-                  TextButton(
-                    onPressed: () async {
-                      await ref
-                          .read(moneyManagerRepositoryProvider)
-                          .deleteTransaction(transaction.id);
-                      if (context.mounted) Navigator.pop(sheetContext, true);
-                    },
-                    child: const Text('Delete transaction'),
-                  ),
-              ],
+        builder: (context, setSheetState) {
+          final colors = Theme.of(context).extension<LockinColors>()!;
+          final typography = Theme.of(context).extension<LockinTypography>()!;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              LockinSpacing.space5,
+              LockinSpacing.space4,
+              LockinSpacing.space5,
+              MediaQuery.viewInsetsOf(context).bottom + LockinSpacing.space5,
             ),
-          ),
-        ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: LockinLayout.formMaxWidth,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        transaction == null
+                            ? 'Add transaction'
+                            : 'Edit transaction',
+                        style: typography.titleL.copyWith(color: colors.ink),
+                      ),
+                      const SizedBox(height: LockinSpacing.space3),
+                      SegmentedButton<MoneyTransactionType>(
+                        segments: const [
+                          ButtonSegment(
+                            value: MoneyTransactionType.income,
+                            label: Text('Income'),
+                          ),
+                          ButtonSegment(
+                            value: MoneyTransactionType.expense,
+                            label: Text('Expense'),
+                          ),
+                        ],
+                        selected: {type},
+                        onSelectionChanged: (values) {
+                          setSheetState(() {
+                            type = values.first;
+                            category = type == MoneyTransactionType.income
+                                ? MoneyManagerRepository.incomeCategories.first
+                                : MoneyManagerRepository
+                                      .expenseCategories
+                                      .first;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: LockinSpacing.space3),
+                      TextField(
+                        controller: amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(labelText: 'Amount'),
+                      ),
+                      const SizedBox(height: LockinSpacing.space2),
+                      DropdownButtonFormField<String>(
+                        initialValue: category,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                        ),
+                        items: [
+                          for (final item
+                              in type == MoneyTransactionType.income
+                                  ? MoneyManagerRepository.incomeCategories
+                                  : MoneyManagerRepository.expenseCategories)
+                            DropdownMenuItem(value: item, child: Text(item)),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setSheetState(() => category = value);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: LockinSpacing.space2),
+                      TextField(
+                        controller: description,
+                        decoration: const InputDecoration(
+                          labelText: 'Description (optional)',
+                        ),
+                      ),
+                      const SizedBox(height: LockinSpacing.space2),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: date,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (picked != null) {
+                            setSheetState(() => date = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_today),
+                        label: Text(
+                          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+                        ),
+                      ),
+                      const SizedBox(height: LockinSpacing.space3),
+                      FilledButton(
+                        onPressed: () {
+                          lockinHaptic(
+                            enabled: haptics,
+                            kind: LockinHapticKind.light,
+                          );
+                          Navigator.pop(sheetContext, true);
+                        },
+                        child: Text(transaction == null ? 'Save' : 'Update'),
+                      ),
+                      if (transaction != null)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.danger,
+                          ),
+                          onPressed: () async {
+                            await ref
+                                .read(moneyManagerRepositoryProvider)
+                                .deleteTransaction(transaction.id);
+                            if (context.mounted) {
+                              lockinHaptic(
+                                enabled: haptics,
+                                kind: LockinHapticKind.selection,
+                              );
+                              Navigator.pop(sheetContext, true);
+                            }
+                          },
+                          child: const Text('Delete transaction'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
     if (result != true) return;
     final minor = MoneyCalculations.parseMinorAmount(amount.text);
     if (minor == null || minor <= 0) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(content: Text('Enter a valid positive amount.')),
         );
       }
@@ -507,23 +611,28 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       }
     } on ArgumentError catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message.toString())));
+        messenger.showSnackBar(
+          SnackBar(content: Text(error.message.toString())),
+        );
       }
     }
   }
 
   Future<void> _showBudget(BuildContext context, String monthKey) async {
+    final haptics = ref.read(interactionPreferencesProvider).hapticsEnabled;
     final currency = ref.read(moneyCurrencyProvider);
     final existing = await ref
         .read(moneyManagerRepositoryProvider)
         .getBudget(monthKey, currencyCode: currency);
+    if (!context.mounted) return;
     final amount = TextEditingController(
-      text: existing == null ? '' : '${(existing / 100).toStringAsFixed(2)}',
+      text: existing == null ? '' : (existing / 100).toStringAsFixed(2),
     );
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        constraints: const BoxConstraints(maxWidth: LockinLayout.formMaxWidth),
         title: const Text('Monthly expense budget'),
         content: TextField(
           controller: amount,
@@ -536,7 +645,10 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () {
+              lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+              Navigator.pop(dialogContext, true);
+            },
             child: const Text('Save'),
           ),
         ],
@@ -555,6 +667,7 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
   }
 
   Future<void> _showSavingsGoal(BuildContext context) async {
+    final haptics = ref.read(interactionPreferencesProvider).hapticsEnabled;
     final title = TextEditingController();
     final target = TextEditingController();
     final description = TextEditingController();
@@ -563,55 +676,60 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          constraints: const BoxConstraints(
+            maxWidth: LockinLayout.formMaxWidth,
+          ),
           title: const Text('Create savings goal'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'A manually tracked target. Contributions do not imply a bank transfer.',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'A manually tracked target. Contributions do not imply a bank transfer.',
+              ),
+              const SizedBox(height: LockinSpacing.space3),
+              TextField(
+                controller: title,
+                decoration: const InputDecoration(labelText: 'Goal name'),
+              ),
+              const SizedBox(height: LockinSpacing.space3),
+              TextField(
+                controller: target,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(height: AppConstants.spacing12),
-                TextField(
-                  controller: title,
-                  decoration: const InputDecoration(labelText: 'Goal name'),
+                decoration: const InputDecoration(labelText: 'Target amount'),
+              ),
+              const SizedBox(height: LockinSpacing.space3),
+              TextField(
+                controller: description,
+                decoration: const InputDecoration(
+                  labelText: 'Description (optional)',
                 ),
-                TextField(
-                  controller: target,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(labelText: 'Target amount'),
+              ),
+              const SizedBox(height: LockinSpacing.space2),
+              TextButton.icon(
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate:
+                        targetDate ??
+                        DateTime.now().add(const Duration(days: 30)),
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 3650)),
+                  );
+                  if (picked != null) {
+                    setDialogState(() => targetDate = picked);
+                  }
+                },
+                icon: const Icon(Icons.calendar_today),
+                label: Text(
+                  targetDate == null
+                      ? 'Optional target date'
+                      : '${targetDate!.year}-${targetDate!.month}-${targetDate!.day}',
                 ),
-                TextField(
-                  controller: description,
-                  decoration: const InputDecoration(
-                    labelText: 'Description (optional)',
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate:
-                          targetDate ??
-                          DateTime.now().add(const Duration(days: 30)),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 3650)),
-                    );
-                    if (picked != null) {
-                      setDialogState(() => targetDate = picked);
-                    }
-                  },
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    targetDate == null
-                        ? 'Optional target date'
-                        : '${targetDate!.year}-${targetDate!.month}-${targetDate!.day}',
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -619,7 +737,10 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () {
+                lockinHaptic(enabled: haptics, kind: LockinHapticKind.light);
+                Navigator.pop(dialogContext, true);
+              },
               child: const Text('Create'),
             ),
           ],
@@ -637,394 +758,6 @@ class _MoneyManagerScreenState extends ConsumerState<MoneyManagerScreen> {
           targetDate: targetDate,
           description: description.text,
           currencyCode: ref.read(moneyCurrencyProvider),
-        );
-  }
-}
-
-class _BudgetOverview extends ConsumerWidget {
-  const _BudgetOverview({
-    required this.monthKey,
-    required this.monthExpensesMinor,
-    required this.currency,
-  });
-
-  final String monthKey;
-  final int monthExpensesMinor;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<int?>(
-      future: ref
-          .read(moneyManagerRepositoryProvider)
-          .getBudget(monthKey, currencyCode: currency),
-      builder: (context, snapshot) {
-        final limit = snapshot.data;
-        if (limit == null) {
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(AppConstants.spacing16),
-              child: Text('No monthly budget set.'),
-            ),
-          );
-        }
-        final remaining = limit - monthExpensesMinor;
-        final consumed = limit == 0
-            ? 0.0
-            : (monthExpensesMinor / limit).clamp(0, 1).toDouble();
-        final exceeded = remaining < 0;
-        final warning = !exceeded && consumed >= 0.8;
-        final statusColor = exceeded
-            ? Theme.of(context).colorScheme.error
-            : warning
-            ? Theme.of(context).colorScheme.tertiary
-            : Theme.of(context).colorScheme.secondary;
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spacing16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  exceeded
-                      ? 'Budget exceeded'
-                      : warning
-                      ? 'Near budget limit'
-                      : 'Budget on track',
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spacing8),
-                LinearProgressIndicator(value: consumed, color: statusColor),
-                const SizedBox(height: AppConstants.spacing8),
-                Text(
-                  '${(monthExpensesMinor / 100).toStringAsFixed(2)} spent'
-                  ' · ${(remaining.abs() / 100).toStringAsFixed(2)} $currency'
-                  '${exceeded ? ' over budget' : ' remaining'}',
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _CategoryOverview extends ConsumerWidget {
-  const _CategoryOverview({required this.items, required this.currency});
-
-  final List<MoneyTransaction> items;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final totals = <String, int>{};
-    for (final item in items.where(
-      (item) => item.type == MoneyTransactionType.expense,
-    )) {
-      totals[item.category] = (totals[item.category] ?? 0) + item.amountMinor;
-    }
-    if (totals.isEmpty) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(AppConstants.spacing16),
-          child: Text('No expense data this month.'),
-        ),
-      );
-    }
-    final max = totals.values.fold<int>(
-      0,
-      (maximum, value) => value > maximum ? value : maximum,
-    );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing16),
-        child: Column(
-          children: [
-            for (final entry in totals.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppConstants.spacing8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text(entry.key)),
-                        Text(
-                          '${(entry.value / 100).toStringAsFixed(2)} $currency',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    LinearProgressIndicator(value: entry.value / max),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SavingsOverview extends ConsumerWidget {
-  const _SavingsOverview({required this.goals, required this.currency});
-
-  final List<SavingsGoal> goals;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const LockinSectionHeading(
-          title: 'Savings goals',
-          eyebrow: 'Manual tracking',
-        ),
-        for (final goal in goals)
-          FutureBuilder<int>(
-            future: ref
-                .read(moneyManagerRepositoryProvider)
-                .contributedAmount(goal.id),
-            builder: (context, snapshot) {
-              final contributed = snapshot.data ?? 0;
-              final progress = (contributed / goal.targetMinor)
-                  .clamp(0, 1)
-                  .toDouble();
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spacing16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        goal.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: AppConstants.spacing8),
-                      LinearProgressIndicator(value: progress),
-                      const SizedBox(height: AppConstants.spacing8),
-                      Text(
-                        '${(contributed / 100).toStringAsFixed(2)} / ${(goal.targetMinor / 100).toStringAsFixed(2)} $currency',
-                      ),
-                      StreamBuilder<List<SavingsContribution>>(
-                        stream: ref
-                            .read(moneyManagerRepositoryProvider)
-                            .watchContributions(goal.id),
-                        builder: (context, snapshot) {
-                          final contributions =
-                              snapshot.data ?? const <SavingsContribution>[];
-                          if (contributions.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              top: AppConstants.spacing8,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Contribution history',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium,
-                                ),
-                                for (final contribution in contributions.take(
-                                  5,
-                                ))
-                                  Text(
-                                    '${contribution.date.year}-${contribution.date.month.toString().padLeft(2, '0')}-${contribution.date.day.toString().padLeft(2, '0')} · ${(contribution.amountMinor / 100).toStringAsFixed(2)} $currency'
-                                    '${contribution.note == null ? '' : ' · ${contribution.note}'}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                      Row(
-                        children: [
-                          TextButton(
-                            onPressed: () =>
-                                _showContribution(context, ref, goal),
-                            child: const Text('Add contribution'),
-                          ),
-                          TextButton(
-                            onPressed: () => _showEditGoal(context, ref, goal),
-                            child: const Text('Edit'),
-                          ),
-                          TextButton(
-                            onPressed: () => ref
-                                .read(moneyManagerRepositoryProvider)
-                                .deleteSavingsGoal(goal.id),
-                            child: const Text('Delete'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-      ],
-    );
-  }
-
-  Future<void> _showEditGoal(
-    BuildContext context,
-    WidgetRef ref,
-    SavingsGoal goal,
-  ) async {
-    final title = TextEditingController(text: goal.title);
-    final target = TextEditingController(
-      text: (goal.targetMinor / 100).toStringAsFixed(2),
-    );
-    final description = TextEditingController(text: goal.description ?? '');
-    var targetDate = goal.targetDate;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Edit savings goal'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: title,
-                decoration: const InputDecoration(labelText: 'Goal name'),
-              ),
-              TextField(
-                controller: target,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(labelText: 'Target amount'),
-              ),
-              TextField(
-                controller: description,
-                decoration: const InputDecoration(labelText: 'Description'),
-              ),
-              TextButton(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: targetDate ?? DateTime.now(),
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 3650)),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => targetDate = picked);
-                  }
-                },
-                child: Text(
-                  targetDate == null
-                      ? 'Set target date'
-                      : 'Target: ${targetDate!.year}-${targetDate!.month}-${targetDate!.day}',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result != true) return;
-    final minor = MoneyCalculations.parseMinorAmount(target.text);
-    if (minor == null || minor <= 0) return;
-    await ref
-        .read(moneyManagerRepositoryProvider)
-        .updateSavingsGoal(
-          goal,
-          title: title.text,
-          targetMinor: minor,
-          targetDate: targetDate,
-          description: description.text,
-        );
-  }
-
-  Future<void> _showContribution(
-    BuildContext context,
-    WidgetRef ref,
-    SavingsGoal goal,
-  ) async {
-    final amount = TextEditingController();
-    final note = TextEditingController();
-    var date = DateTime.now();
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add contribution'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: amount,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(labelText: 'Amount'),
-              ),
-              TextField(
-                controller: note,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
-              ),
-              TextButton(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: date,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime.now(),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => date = picked);
-                  }
-                },
-                child: const Text('Choose date'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result != true) return;
-    final minor = MoneyCalculations.parseMinorAmount(amount.text);
-    if (minor == null || minor <= 0) return;
-    await ref
-        .read(moneyManagerRepositoryProvider)
-        .addContribution(
-          goalId: goal.id,
-          amountMinor: minor,
-          date: date,
-          note: note.text,
         );
   }
 }

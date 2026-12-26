@@ -2,7 +2,7 @@
 
 This document records what the current codebase does, what conflicts with the Lockin 2.0 direction, and what must change in later modules. It is an audit, not an implementation plan for Module 1.1. No application code was modified for this module.
 
-## 0. Module 1.5-1.19 implementation status
+## 0. Module 1.5-1.24 implementation status
 
 **Confirmed/implemented in the mobile app:**
 
@@ -14,7 +14,7 @@ This document records what the current codebase does, what conflicts with the Lo
 - Official Archivo and Newsreader variable TTF assets were bundled with their OFL licences; static weight files could not be verified in the available download source, so this Module 1.5 implementation records that font-asset deviation rather than silently substituting a different family.
 - `test/core/theme/lockin_foundations_test.dart` covers token values, copy/lerp behavior, typography metrics, spacing/dimension constants, breakpoint boundaries, content caps, contrast, and Material theme integration.
 
-**Remaining implementation:** feature screens other than Today, Tasks, Habits, Statistics, Settings, Weekly Review, Focus, Focus apps, auth, and Profile still need migration from card, gradient, fixed-height, and old copy patterns: Calendar, More Tools, Study Hub, Money Manager, and Accountability. Modules 1.17-1.19 ran only `dart format` and focused `flutter analyze` (no tests, build, or emulator run); live Firebase auth and physical-device Focus/Focus apps app-blocking remain unverified. No feature behavior, route, database, or navigation destination structure was changed.
+**Remaining implementation:** none — all feature screens are migrated to The Quiet Ledger through Module 1.24. Phase 4 (Focus, Focus apps, auth, Profile, Calendar) and Phase 5 (More Tools, Study Hub, Money Manager, Accountability) are complete. Modules 1.17-1.24 ran only `dart format` and focused `flutter analyze` (no full suite, build, or emulator run in those modules); the Module 1.241 no-change verification checkpoint recorded full `flutter analyze` at 43 pre-existing issues, full `flutter test` 168/168 passed, and a successful debug APK build. Live Firebase auth, physical-device Focus/Focus apps app-blocking, and schema 11→12 migration on a real database copy remain unverified. No feature behavior, route, database, or navigation destination structure was changed.
 
 **Module 1.6 implementation status (recovery-verified 22 December 2026):**
 
@@ -73,7 +73,7 @@ Remaining Module 1.14 limitations: no physical-device or golden/screenshot verif
 
 **Module 1.17 implementation status (verified 25 December 2026):**
 
-- **Phase 4 progress:** Focus (Module 1.16), Focus apps (Module 1.17), auth (Module 1.18), and Profile (Module 1.19) are migrated to the Quiet Ledger; Calendar remains in Phase 4, followed by More Tools, Study Hub, Money Manager, and Accountability.
+- **Phase 4 progress:** Focus (Module 1.16), Focus apps (Module 1.17), auth (Module 1.18), Profile (Module 1.19), and Calendar (Module 1.20) are migrated to the Quiet Ledger; Phase 4 is complete. Focus and Focus apps app-blocking remains unverified on a physical device and live Firebase auth remains unverified; Modules 1.17-1.20 had no tests, build, or emulator run.
 - **Focus apps (1.17):** `lib/features/focus/presentation/focus_apps_screen.dart` uses `LockinPage` reading width and `fullScreen` bottom clearance with flat hairline-grouped rows, a lazy `SliverList.separated` app list, shared `LockinEmptyState` loading/error/unsupported/empty states, merged toggle semantics, and preference-aware haptics. No other feature screen, route, provider, repository, schema, dependency, or business rule changed.
 - **Focus apps (1.17) verification:** only `dart format` (0 changed) and focused `flutter analyze` (clean) were run. No tests, APK build, emulator run, or physical-device app-blocking verification was run for Module 1.17; Focus apps app-blocking remains unverified on a physical device, as does Focus app-blocking.
 
@@ -86,6 +86,33 @@ Remaining Module 1.14 limitations: no physical-device or golden/screenshot verif
 
 - **Profile (1.19):** `lib/features/profile/presentation/profile_screen.dart` uses `LockinPage` form width (max 560) and `fullScreen` bottom clearance with app-bar `Profile` detail title and no duplicate body title, body top 16/20, flat 72px monochrome avatar (`radiusFull`/circle, 1px `border`, approved image content or text-initial fallback), 16 gap to `Choose photo`/`Remove` text actions with 48px targets, and 24 below to the first form section. Sections use `titleL` `LockinFormSectionLabel` headers preserving existing copy (`Personal details`, `Personal goals`, `Focus preferences`) with 32 before/12 after for later sections and 16 between fields; visible field labels and inline validation errors include an error icon and semantics; Focus duration dropdown (15/25/45/60) and daily task goal Slider (1-10, 9 divisions) preserve existing values; full-width primary `Save profile` shows disabled/loading `Saving...` state. Gamification metadata uses flat hairline rows, 2px progress rules, outlined achievement/challenge icons, and preserved level/XP/achievement/challenge copy; load states use local skeletons and shared `LockinEmptyState` with preserved `Could not load profile.`/`Could not load preferences.` copy. Preference-aware single haptics cover image selection/removal, Focus duration changes, daily-goal changes (once at drag end), and save success. Preserved controllers initialization, provider calls, validation rules/messages, image picking/removal behaviour, offline/Firebase-unavailable and guest/authenticated states, routes, stored values/SharedPreferences keys, and snackbar copy `Profile and preferences saved.`. No Profile UI widget tests or selectors existed; no other feature screen, shared component, Settings widget, provider, domain model, repository, route, schema, dependency, or business rule changed.
 - **Profile (1.19) verification:** only `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` (clean) were run on the changed Profile Dart file. No tests, APK build, emulator run, or physical-device verification was run for Module 1.19.
+
+**Module 1.20 implementation status (verified 26 December 2026):**
+
+- **Calendar (1.20):** `lib/features/calendar/presentation/calendar_screen.dart` uses `LockinPage` reading width (max 720) and `fullScreen` bottom clearance with an editorial `Calendar` title, app-bar `Add task` action replacing the FAB, 48px `Previous`/`Next` navigation plus `Today`, the preserved Month/Week/Day segmented control in a horizontal 48px lane, a 180ms fade disabled by reduced motion, 7 equal day cells with full-cell targets and 1px hairlines, flat hairline week rows and 64/72px agenda rows, local skeleton and shared `LockinEmptyState` error/retry states, and preference-aware haptics. All date/scheduling logic, counts, providers, repositories, routes, schema, preferences, and copy are preserved.
+- **Calendar (1.20) verification:** only `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` (clean) were run; no Calendar UI tests existed and no full suite, full analyzer, APK build, emulator, or device verification was run.
+
+**Module 1.21 implementation status (verified 26 December 2026):**
+
+- **More Tools (1.21):** `lib/features/more_tools/presentation/more_tools_screen.dart` uses `LockinPage` reading width and `fullScreen` bottom clearance with a `More Tools` title and preserved intro copy as supporting text (eyebrow, intro panel, and cards removed). Study Hub (`/study-hub`) and Money Manager (`/money-manager`) remain in order as flat settings-style link rows with 48px targets, 1px hairlines, merged button semantics, 320px/200% wrapping, and preference-aware single light haptics. Copy, destinations, routes, providers, and order are preserved.
+- **More Tools (1.21) verification:** only `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` (clean) were run; no UI tests existed and no full suite, full analyzer, APK build, emulator, or device verification was run.
+
+**Module 1.22 implementation status (verified 26 December 2026):**
+
+- **Study Hub (1.22):** migrated to `LockinPage` reading width and `fullScreen` bottom clearance with scrollable `Study Hub` header, `Discover` / `My Library` segmented lane, horizontally scrolling search area, lazy `SliverList.separated` book rows with 1px cover borders and 48px targets, flat reading-goal section, shared `LockinEmptyState` states, local 72px skeletons, and preference-aware haptics; Study Hub presentation widgets split into `presentation/widgets/` (`study_hub_book_widgets.dart`, `study_hub_search_book_row.dart`, `study_hub_saved_book_row.dart`, `study_hub_book_details_sheet.dart`) and three pre-existing `use_build_context_synchronously` lints fixed behavior-neutrally. Copy, actions, providers, repositories, services, and routes are preserved. Swiping between tabs is no longer available after the migration.
+- **Study Hub (1.22) verification:** only `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` on the five changed Dart files (clean) were run; the existing Study Hub test is service-only so no selectors changed, and no UI tests, full suite, full analyzer, APK build, emulator, or device verification was run.
+
+**Module 1.23 implementation status (verified 26 December 2026):**
+
+- **Money Manager (1.23):** migrated to `LockinPage` reading width and `fullScreen` bottom clearance with editorial `Money Manager` title, app-bar currency menu and 48x48 add action replacing the extended FAB, empty-state `Add transaction` action, flat balance/income/expense/This month summary, flat `Budgets` / `Savings goals` / `Transactions` sections, 64px ledger rows with signed tabular amounts, 72px progress rows with 4px rules, lazy sliver lists, local skeleton, and shared `LockinEmptyState`; presentation split into `presentation/widgets/` (5 files) and seven pre-existing lints fixed behavior-neutrally. All calculations, parsing/formatting/validation, CRUD/filter/currency behavior, existing direct deletes (no confirmations added), routes, providers, repositories, schema, preferences, and dependencies are preserved.
+- **Money Manager (1.23) verification:** `dart format --output=none --set-exit-if-changed` (0 changed), focused `flutter analyze` clean, and existing calculation unit tests 2/2 passed; no Money Manager UI tests existed and no full suite, full analyzer, APK build, emulator, or device verification was run.
+
+**Module 1.24 implementation status (verified 26 December 2026):**
+
+- **Accountability (1.24, Phase 5 complete):** migrated to `LockinPage` reading width and `fullScreen` bottom clearance with editorial `Accountability` header and preserved local-only notice, flat personal contribution row, app-bar 48x48 `New group` action replacing the extended FAB, flat `Groups` / `Challenges` sections with lazy hairline-separated rows, 72px group rows with 32px initial avatars and 48x48 chevron target, expandable flat member rows with merged semantics, 72px challenge rows with 4px progress rules, local 72px skeletons, and shared `LockinEmptyState` states; group/member/challenge rows and group dialogs split into `presentation/widgets/accountability_rows.dart`, and the pre-existing `prefer_const_constructors` lint removed. All Drift calls, providers, models, dialog wording, validation/catch behavior, direct remove-member and delete flows (no confirmations added), and local-only behavior are preserved; the feature is local-only (no Firebase/Firestore, invite/join, or cloud groups existed).
+- **Accountability (1.24) verification:** `dart format --output=none --set-exit-if-changed` (0 changed) and focused `flutter analyze` on the two changed Dart files (clean); no Accountability UI tests existed and no full suite, full analyzer, APK build, live Firebase, emulator, or device verification was run in 1.24.
+
+**Module 1.241 verification checkpoint (26 December 2026):** verification-only checkpoint for Modules 1.23-1.24, no files changed. Full `flutter analyze`: **43 issues** (1 error `admin/test/widget_test.dart` `MyApp`, 5 warnings, 37 info), with none in `lib/features/money_manager` or `lib/features/accountability`; the eight prior lints in those two screens are resolved. Full `flutter test --timeout 120s`: **168 passed, 0 failed** (`+168: All tests passed!`). `flutter build apk --debug`: succeeded (`build/app/outputs/flutter-apk/app-debug.apk`). Emulator, physical-device, live Firebase, and schema 11→12 real-copy verification were not run.
 
 ## 1. Audit method
 
@@ -464,6 +491,8 @@ Required action:
 
 **Module 1.10 status (22 December 2026):** The Habits extended FAB and its missing list bottom padding are also retired; Habits uses `LockinPage` measured tab clearance, app-bar `+` create action, and empty-state create action. The remaining three FABs (Calendar, Accountability, Money Manager) remain open for their screen modules.
 
+**Modules 1.20, 1.23, 1.24 status (26 December 2026):** Calendar, Money Manager, and Accountability retire the last extended FABs in favour of 48x48 app-bar actions (and empty-state creation where applicable), completing C13 FAB retirement.
+
 ### C14 — Decorative and grandiose copy
 
 Where:
@@ -499,6 +528,8 @@ Required action:
 **Module 1.10 status (22 December 2026):** Habits removes the "Consistency system" eyebrow and uses the plain `Habits` page title with factual consistency, filter, empty, error, and form copy; the remaining screens listed above are still open.
 
 **Module 1.12 status (23 December 2026):** Statistics removes the "Performance analytics" header decoration, the "Deterministic insights" eyebrow, and decorative panel copy; it uses the plain `Stats` page title with factual date range, metric, trend, observation, and empty/error copy. The remaining screens listed above are still open.
+
+**Module 1.21 status (26 December 2026):** More Tools removes the "Additional tools" eyebrow and intro panel, using a plain `More Tools` title and supporting text; the remaining listed screens have been migrated in Modules 1.15-1.24.
 
 ### C15 — Feature breadth and per-screen divergence
 
@@ -763,16 +794,18 @@ The migration is intentionally phased. Each phase must leave the app working and
 - Migrate Focus to the monochrome timer. (Done in Module 1.16.)
 - Migrate Focus apps to Quiet Ledger settings-style list. (Done in Module 1.17; no tests, build, or device/app-blocking verification run.)
 - Migrate auth screens to the flat editorial form. (Done in Module 1.18; no tests, build, emulator, or live Firebase auth verification run.)
-- Migrate Profile and Calendar. (Profile done in Module 1.19; no tests, build, or emulator run. Calendar remains.)
+- Migrate Profile and Calendar. (Profile done in Module 1.19; Calendar done in Module 1.20. No tests, build, or emulator run in either module.)
 - Verify focus blocking and session persistence after visual changes.
 
-**Phase 4 progress:** Focus (Module 1.16), Focus apps (Module 1.17), auth (Module 1.18), and Profile (Module 1.19) are done; Calendar remains. Focus and Focus apps app-blocking remains unverified on a physical device, live Firebase auth remains unverified, and Modules 1.17-1.19 had no tests, build, or emulator run.
+**Phase 4 progress:** Focus (Module 1.16), Focus apps (Module 1.17), auth (Module 1.18), Profile (Module 1.19), and Calendar (Module 1.20) are done; Phase 4 is complete. Focus and Focus apps app-blocking remains unverified on a physical device and live Firebase auth remains unverified; Modules 1.17-1.20 had no tests, build, or emulator run.
 
 ### Phase 5 — Secondary tools
 
-- Migrate More Tools, Study Hub, Money Manager, and Accountability.
+- Migrate More Tools, Study Hub, Money Manager, and Accountability. (Done: More Tools Module 1.21, Study Hub Module 1.22, Money Manager Module 1.23, Accountability Module 1.24; Phase 5 complete.)
 - Use the ledger, book-row, and group-row patterns.
 - Preserve all local data and calculations.
+
+**Phase 5 progress:** all four secondary tools are migrated to the Quiet Ledger; each module ran only format and focused analyzer checks (no tests, build, or emulator run in Modules 1.21-1.24).
 
 ### Phase 6 — Polish and release
 
