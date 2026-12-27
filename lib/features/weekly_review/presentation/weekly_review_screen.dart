@@ -11,6 +11,7 @@ import '../../../core/theme/lockin_dimensions.dart';
 import '../../../core/theme/lockin_layout.dart';
 import '../../../core/theme/lockin_spacing.dart';
 import '../../../core/theme/lockin_typography.dart';
+import '../../../core/utils/pluralize.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/lockin_motion.dart';
 import '../../../core/widgets/lockin_page.dart';
@@ -770,8 +771,8 @@ class _DailyBreakdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Daily breakdown over ${stats.days.length} days: '
-          '$totalActivity task and habit items. Best day: $bestDay.',
+          'Daily breakdown over ${stats.days.length} ${pluralize(stats.days.length, 'day')}: '
+          '$totalActivity task and habit ${pluralize(totalActivity, 'item')}. Best day: $bestDay.',
           key: const ValueKey<String>('weekly-review-daily-summary'),
           style: typography.bodyS.copyWith(color: colors.inkSecondary),
         ),
@@ -809,7 +810,7 @@ class _DailyRow extends StatelessWidget {
       key: ValueKey<String>('weekly-review-day-$date'),
       container: true,
       label:
-          '$date, ${day.tasks} tasks, ${day.habits} habit days, $focus focus',
+          '$date, ${day.tasks} ${pluralize(day.tasks, 'task')}, ${day.habits} habit ${pluralize(day.habits, 'day')}, $focus focus',
       child: ExcludeSemantics(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: _priorityRowMinHeight),

@@ -16,17 +16,12 @@ abstract final class AppTheme {
   static ThemeData get darkTheme =>
       buildLockinTheme(Brightness.dark, LockinColors.dark);
 
-  static ThemeData buildTheme(
-    Brightness brightness,
-    LockinColors colors,
-  ) => buildLockinTheme(brightness, colors);
+  static ThemeData buildTheme(Brightness brightness, LockinColors colors) =>
+      buildLockinTheme(brightness, colors);
 }
 
 /// Creates an explicit M3 [ColorScheme] with no seeded tonal palette.
-ColorScheme buildLockinColorScheme(
-  Brightness brightness,
-  LockinColors colors,
-) {
+ColorScheme buildLockinColorScheme(Brightness brightness, LockinColors colors) {
   final isLight = brightness == Brightness.light;
   return ColorScheme(
     brightness: brightness,
@@ -35,7 +30,9 @@ ColorScheme buildLockinColorScheme(
     primaryContainer: colors.surfaceMuted,
     onPrimaryContainer: colors.ink,
     primaryFixed: colors.ink,
-    primaryFixedDim: isLight ? const Color(0xFF53585C) : const Color(0xFFA6ABAF),
+    primaryFixedDim: isLight
+        ? const Color(0xFF53585C)
+        : const Color(0xFFA6ABAF),
     onPrimaryFixed: colors.onPrimary,
     onPrimaryFixedVariant: colors.onPrimary,
     secondary: colors.inkSecondary,
@@ -87,6 +84,52 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
   final typography = LockinTypography.standard;
   final textTheme = buildLockinTextTheme(typography);
   const transparent = Color(0x00000000);
+  final controlShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(8),
+  );
+  final inputDecorationTheme = InputDecorationTheme(
+    filled: true,
+    fillColor: colors.inputBackground,
+    hintStyle: typography.bodyL.copyWith(color: colors.inputPlaceholder),
+    labelStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
+    helperStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
+    errorStyle: typography.bodyS.copyWith(color: colors.danger),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.inputBorder),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.inputBorder),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.inputBorderFocus, width: 2),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.inputBorderError),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.inputBorderError, width: 2),
+    ),
+    disabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.borderDisabled),
+    ),
+  );
+  final dialogButtonStyle = TextButton.styleFrom(
+    minimumSize: const Size(48, LockinDimensions.minButtonHeight),
+    foregroundColor: colors.ink,
+    disabledForegroundColor: colors.inkDisabled,
+    overlayColor: colors.stateHover,
+    elevation: 0,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    shape: controlShape,
+    textStyle: typography.labelL,
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -112,12 +155,14 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
       toolbarHeight: LockinDimensions.appBarHeight,
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: colors.canvas,
-        statusBarIconBrightness:
-            brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+        statusBarIconBrightness: brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarColor: colors.navBackground,
         systemNavigationBarDividerColor: colors.navBorder,
-        systemNavigationBarIconBrightness:
-            brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
     ),
     cardTheme: CardThemeData(
@@ -146,8 +191,8 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: colors.border),
       ),
-      titleTextStyle: typography.titleL,
-      contentTextStyle: typography.bodyM,
+      titleTextStyle: typography.titleL.copyWith(color: colors.ink),
+      contentTextStyle: typography.bodyM.copyWith(color: colors.inkSecondary),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.surfaceElevated,
@@ -169,9 +214,7 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
       actionTextColor: colors.onSurfaceInverse,
       elevation: 0,
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
@@ -179,16 +222,24 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
           Size(48, LockinDimensions.minButtonHeight),
         ),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return colors.disabledSurface;
+          if (states.contains(WidgetState.disabled)) {
+            return colors.disabledSurface;
+          }
           return colors.ink;
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return colors.inkDisabled;
+          if (states.contains(WidgetState.disabled)) {
+            return colors.inkDisabled;
+          }
           return colors.onPrimary;
         }),
         overlayColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) return colors.onPrimary.withValues(alpha: 0.102);
-          if (states.contains(WidgetState.hovered)) return colors.onPrimary.withValues(alpha: 0.0588);
+          if (states.contains(WidgetState.pressed)) {
+            return colors.onPrimary.withValues(alpha: 0.102);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return colors.onPrimary.withValues(alpha: 0.0588);
+          }
           return transparent;
         }),
         elevation: const WidgetStatePropertyAll<double>(0),
@@ -250,7 +301,7 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
         selectedBackgroundColor: colors.ink,
         selectedForegroundColor: colors.onPrimary,
         disabledBackgroundColor: colors.disabledSurface,
-        disabledForegroundColor: colors.inkDisabled,
+        disabledForegroundColor: colors.inkSecondary,
         side: BorderSide(color: colors.borderInteractive),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: typography.labelM,
@@ -260,48 +311,201 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
       backgroundColor: colors.surface,
       selectedColor: colors.ink,
       disabledColor: colors.disabledSurface,
-      labelStyle: typography.labelM,
-      secondaryLabelStyle: typography.labelM,
+      showCheckmark: false,
+      labelStyle: typography.labelM.copyWith(
+        color: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return colors.inkSecondary;
+          }
+          if (states.contains(WidgetState.selected)) {
+            return colors.onPrimary;
+          }
+          return colors.ink;
+        }),
+      ),
+      secondaryLabelStyle: typography.labelM.copyWith(
+        color: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return colors.inkSecondary;
+          }
+          if (states.contains(WidgetState.selected)) {
+            return colors.onPrimary;
+          }
+          return colors.ink;
+        }),
+      ),
       side: BorderSide(color: colors.borderInteractive),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: controlShape,
       padding: const EdgeInsets.symmetric(horizontal: 12),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: colors.inputBackground,
-      hintStyle: typography.bodyL.copyWith(color: colors.inputPlaceholder),
-      labelStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
-      helperStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
-      errorStyle: typography.bodyS.copyWith(color: colors.danger),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: colors.inputBorder),
+    inputDecorationTheme: inputDecorationTheme,
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: colors.surfaceElevated,
+      surfaceTintColor: transparent,
+      elevation: 0,
+      shadowColor: transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colors.border),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: colors.inputBorder),
+      headerBackgroundColor: colors.surfaceElevated,
+      headerForegroundColor: colors.ink,
+      headerHeadlineStyle: typography.titleL.copyWith(color: colors.ink),
+      headerHelpStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
+      weekdayStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
+      dayStyle: typography.bodyM.copyWith(color: colors.ink),
+      dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return colors.inkDisabled;
+        if (states.contains(WidgetState.selected)) return colors.onPrimary;
+        return colors.ink;
+      }),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return colors.ink;
+        return transparent;
+      }),
+      dayOverlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return colors.onPrimary.withValues(alpha: 0.12);
+        }
+        return colors.stateHover;
+      }),
+      todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return colors.inkDisabled;
+        if (states.contains(WidgetState.selected)) return colors.onPrimary;
+        return colors.ink;
+      }),
+      todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return colors.ink;
+        return transparent;
+      }),
+      todayBorder: BorderSide(color: colors.ink),
+      yearStyle: typography.bodyM.copyWith(color: colors.ink),
+      yearForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return colors.inkDisabled;
+        if (states.contains(WidgetState.selected)) return colors.onPrimary;
+        return colors.ink;
+      }),
+      yearBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return colors.ink;
+        return transparent;
+      }),
+      yearOverlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return colors.onPrimary.withValues(alpha: 0.12);
+        }
+        return colors.stateHover;
+      }),
+      dividerColor: colors.border,
+      cancelButtonStyle: dialogButtonStyle,
+      confirmButtonStyle: dialogButtonStyle,
+      toggleButtonTextStyle: typography.labelM.copyWith(color: colors.ink),
+      subHeaderForegroundColor: colors.inkSecondary,
+      rangeSelectionBackgroundColor: colors.surfaceSelected,
+      rangeSelectionOverlayColor: WidgetStatePropertyAll<Color?>(
+        colors.stateHover,
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: colors.inputBorderFocus, width: 2),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: colors.surfaceElevated,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colors.border),
       ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: colors.inputBorderError),
+      helpTextStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
+      hourMinuteColor: colors.surfaceMuted,
+      hourMinuteTextColor: colors.ink,
+      hourMinuteTextStyle: typography.displayM.copyWith(color: colors.ink),
+      hourMinuteShape: controlShape,
+      dialBackgroundColor: colors.surfaceMuted,
+      dialHandColor: colors.ink,
+      dialTextColor: colors.ink,
+      dialTextStyle: typography.bodyL.copyWith(color: colors.ink),
+      entryModeIconColor: colors.ink,
+      dayPeriodColor: colors.surfaceMuted,
+      dayPeriodTextColor: colors.ink,
+      dayPeriodTextStyle: typography.labelM.copyWith(color: colors.ink),
+      dayPeriodBorderSide: BorderSide(color: colors.borderInteractive),
+      dayPeriodShape: controlShape,
+      timeSelectorSeparatorColor: WidgetStatePropertyAll<Color?>(
+        colors.inkSecondary,
       ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: colors.inputBorderError, width: 2),
+      timeSelectorSeparatorTextStyle: WidgetStatePropertyAll<TextStyle?>(
+        typography.labelL.copyWith(color: colors.inkSecondary),
       ),
-      disabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: colors.borderDisabled),
+      cancelButtonStyle: dialogButtonStyle,
+      confirmButtonStyle: dialogButtonStyle,
+      inputDecorationTheme: inputDecorationTheme,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: colors.surfaceElevated,
+      surfaceTintColor: transparent,
+      elevation: 0,
+      shadowColor: transparent,
+      shape: controlShape.copyWith(side: BorderSide(color: colors.border)),
+      textStyle: typography.bodyM.copyWith(color: colors.ink),
+      labelTextStyle: WidgetStatePropertyAll<TextStyle?>(
+        typography.bodyM.copyWith(color: colors.ink),
       ),
+      iconColor: colors.ink,
+      iconSize: LockinDimensions.iconNavigation,
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll<Color?>(colors.surfaceElevated),
+        surfaceTintColor: const WidgetStatePropertyAll<Color?>(transparent),
+        elevation: const WidgetStatePropertyAll<double?>(0),
+        shadowColor: const WidgetStatePropertyAll<Color?>(transparent),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(
+          controlShape.copyWith(side: BorderSide(color: colors.border)),
+        ),
+      ),
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      textStyle: typography.bodyM.copyWith(color: colors.ink),
+      inputDecorationTheme: inputDecorationTheme,
+      disabledColor: colors.inkDisabled,
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll<Color?>(colors.surfaceElevated),
+        surfaceTintColor: const WidgetStatePropertyAll<Color?>(transparent),
+        elevation: const WidgetStatePropertyAll<double?>(0),
+        shadowColor: const WidgetStatePropertyAll<Color?>(transparent),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(
+          controlShape.copyWith(side: BorderSide(color: colors.border)),
+        ),
+      ),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: colors.ink,
+      inactiveTrackColor: colors.border,
+      thumbColor: colors.ink,
+      overlayColor: colors.stateHover,
+      valueIndicatorColor: colors.surfaceInverse,
+      valueIndicatorTextStyle: typography.bodyS.copyWith(
+        color: colors.onSurfaceInverse,
+      ),
+      activeTickMarkColor: colors.onPrimary,
+      inactiveTickMarkColor: colors.inkSecondary,
+      disabledActiveTrackColor: colors.inkDisabled,
+      disabledInactiveTrackColor: colors.borderDisabled,
+      disabledActiveTickMarkColor: colors.disabledSurface,
+      disabledInactiveTickMarkColor: colors.inkDisabled,
+      disabledThumbColor: colors.inkDisabled,
+      showValueIndicator: ShowValueIndicator.never,
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: colors.surfaceInverse,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      textStyle: typography.bodyS.copyWith(color: colors.onSurfaceInverse),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return colors.disabledSurface;
+        if (states.contains(WidgetState.disabled)) {
+          return colors.disabledSurface;
+        }
         if (states.contains(WidgetState.selected)) return colors.ink;
         return transparent;
       }),

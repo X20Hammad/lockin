@@ -1,5 +1,6 @@
 // Settings presentation screen with appearance, motion, account, and app info.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -102,14 +103,16 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: cloudSyncStatus.message,
               ),
               const SettingsDivider(hasLeadingIcon: true),
-              SettingsRow(
-                key: const ValueKey<String>('settings-row-firebase'),
-                icon: firebaseIcon,
-                iconColor: firebaseColor,
-                title: 'Firebase foundation',
-                subtitle: firebaseStatus.message,
-              ),
-              const SettingsDivider(hasLeadingIcon: true),
+              if (kDebugMode) ...[
+                SettingsRow(
+                  key: const ValueKey<String>('settings-row-firebase'),
+                  icon: firebaseIcon,
+                  iconColor: firebaseColor,
+                  title: 'Firebase foundation',
+                  subtitle: firebaseStatus.message,
+                ),
+                const SettingsDivider(hasLeadingIcon: true),
+              ],
               if (auth.isAuthenticated)
                 SettingsRow(
                   key: const ValueKey<String>('settings-row-account'),

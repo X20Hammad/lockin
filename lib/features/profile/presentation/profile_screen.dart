@@ -11,6 +11,7 @@ import '../../../core/theme/lockin_dimensions.dart';
 import '../../../core/theme/lockin_layout.dart';
 import '../../../core/theme/lockin_spacing.dart';
 import '../../../core/theme/lockin_typography.dart';
+import '../../../core/utils/pluralize.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/lockin_motion.dart';
 import '../../../core/widgets/lockin_page.dart';
@@ -432,7 +433,7 @@ class _ProfileForm extends StatelessWidget {
                   ),
                   const SizedBox(width: LockinSpacing.space2),
                   Text(
-                    '$dailyGoal tasks',
+                    '$dailyGoal ${pluralize(dailyGoal, 'task')}',
                     style: typography.bodyS.copyWith(
                       color: colors.inkSecondary,
                     ),
@@ -447,7 +448,7 @@ class _ProfileForm extends StatelessWidget {
                   min: 1,
                   max: 10,
                   divisions: 9,
-                  label: '$dailyGoal tasks',
+                  label: '$dailyGoal ${pluralize(dailyGoal, 'task')}',
                   onChangeStart: saving ? null : onDailyGoalDragStart,
                   onChanged: saving ? null : onDailyGoalChanged,
                   onChangeEnd: saving ? null : onDailyGoalDragEnd,
@@ -599,7 +600,7 @@ class _GamificationSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const LockinSectionHeading(title: 'Progress', eyebrow: 'Gamification'),
+        const LockinSectionHeading(title: 'Progress'),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -634,20 +635,14 @@ class _GamificationSection extends StatelessWidget {
           '${level.level + 1}',
           style: typography.bodyS.copyWith(color: colors.inkSecondary),
         ),
-        const LockinSectionHeading(
-          title: 'Achievements',
-          eyebrow: 'Unlocked history',
-        ),
+        const LockinSectionHeading(title: 'Achievements'),
         _QuietGroup(
           children: [
             for (final achievement in snapshot.achievements)
               _AchievementRow(achievement: achievement),
           ],
         ),
-        const LockinSectionHeading(
-          title: 'Challenges',
-          eyebrow: 'Actual progress',
-        ),
+        const LockinSectionHeading(title: 'Challenges'),
         _QuietGroup(
           children: [
             for (final challenge in snapshot.challenges)

@@ -10,16 +10,49 @@ import '../../../core/domain/clock.dart';
 import '../../../core/domain/exceptions.dart';
 import '../../../core/utils/notification_log.dart';
 
+/// Looks up the platform IANA timezone identifier.
+typedef TimezoneIdentifierLookup = Future<String?> Function();
+
+/// Reads the device's current local UTC offset.
+typedef LocalUtcOffsetReader = Duration Function();
+
+/// Builds a fixed-offset timezone location with a clear human-readable name.
+tz.Location fixedOffsetTimezone(Duration offset) {
+  final totalMinutes = offset.inMinutes;
+  final absMinutes = totalMinutes.abs();
+  final hours = (absMinutes ~/ 60).toString().padLeft(2, '0');
+  final minutes = (absMinutes % 60).toString().padLeft(2, '0');
+  if (totalMinutes == 0) {
+    return tz.Location('UTC', const <int>[], const <int>[], const <tz.TimeZone>[
+      tz.TimeZone(Duration.zero, isDst: false, abbreviation: 'UTC'),
+    ]);
+  }
+  final sign = totalMinutes < 0 ? '-' : '+';
+  final abbreviation = 'UTC$sign$hours:$minutes';
+  return tz.Location(
+    'Fixed $abbreviation',
+    const <int>[],
+    const <int>[],
+    <tz.TimeZone>[
+      tz.TimeZone(offset, isDst: false, abbreviation: abbreviation),
+    ],
+  );
+}
+
 /// Small wrapper around the local notifications plugin.
 final class LocalNotificationService {
   /// Creates a notification service.
   LocalNotificationService({
     FlutterLocalNotificationsPlugin? plugin,
     Clock? clock,
+    this.timezoneLookup,
+    this.localOffset,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
        _clock = clock ?? const SystemClock();
   final FlutterLocalNotificationsPlugin _plugin;
   final Clock _clock;
+  final TimezoneIdentifierLookup? timezoneLookup;
+  final LocalUtcOffsetReader? localOffset;
   bool _initialized = false;
   final Set<int> _pendingIds = {};
   // Habit windows alone need up to 14 slots per habit, so the previous limit
@@ -90,33 +123,42 @@ final class LocalNotificationService {
   /// Refreshes the timezone used to interpret future local schedules.
   Future<void> refreshTimezone() async {
     try {
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
-      NotificationLog.info('Timezone set to ${info.identifier}.');
+      final identifier = await (timezoneLookup?.call() ?? _platformTimezone());
+      if (identifier == null || identifier.isEmpty) {
+        throw StateError('Platform returned no timezone identifier.');
+      }
+      final location = tz.getLocation(identifier);
+      tz.setLocalLocation(location);
+      NotificationLog.info('Timezone set to ${location.name}.');
     } catch (error) {
       final location = _fallbackLocation();
       tz.setLocalLocation(location);
       NotificationLog.warn(
-        'Timezone lookup failed ($error); using ${location.name} so habit '
-        'reminders keep their wall-clock time.',
+        'Timezone lookup failed ($error); using ${location.name} '
+        '(UTC offset ${_formatOffset(_localOffsetValue())}) so reminders '
+        'keep their wall-clock time.',
       );
     }
   }
 
-  /// Builds a fixed-offset location from the device's current UTC offset so
-  /// habit reminders do not shift by whole hours when the IANA lookup fails.
-  tz.Location _fallbackLocation() {
-    final offset = _clock.now().timeZoneOffset;
-    final hours = offset.inHours;
-    if (hours == 0 || offset.inMinutes.remainder(60) != 0) return tz.UTC;
-    // POSIX Etc/GMT signs are inverted: UTC+1 is Etc/GMT-1.
-    final name = 'Etc/GMT${hours.isNegative ? '+' : '-'}${hours.abs()}';
-    try {
-      return tz.getLocation(name);
-    } catch (_) {
-      return tz.UTC;
-    }
+  Future<String?> _platformTimezone() async =>
+      (await FlutterTimezone.getLocalTimezone()).identifier;
+
+  Duration _localOffsetValue() =>
+      localOffset?.call() ?? _clock.now().timeZoneOffset;
+
+  String _formatOffset(Duration offset) {
+    final totalMinutes = offset.inMinutes;
+    final absMinutes = totalMinutes.abs();
+    final hours = (absMinutes ~/ 60).toString().padLeft(2, '0');
+    final minutes = (absMinutes % 60).toString().padLeft(2, '0');
+    final sign = totalMinutes < 0 ? '-' : '+';
+    return '$sign$hours:$minutes';
   }
+
+  /// Builds a fixed-offset location from the device's current UTC offset so
+  /// reminders keep wall-clock time when the IANA lookup fails.
+  tz.Location _fallbackLocation() => fixedOffsetTimezone(_localOffsetValue());
 
   /// Requests OS permission only when the user enables a reminder.
   Future<bool> requestPermission() async {

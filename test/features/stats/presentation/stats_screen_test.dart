@@ -136,9 +136,9 @@ void main() {
         expect(find.text('Task completion'), findsOneWidget);
         expect(find.text('67%'), findsOneWidget);
         expect(find.text('50%'), findsOneWidget);
-        expect(find.text('1 days'), findsNWidgets(2));
-        expect(find.text('Best in 12 months: 1 days'), findsOneWidget);
-        expect(find.text('Best 1 days'), findsOneWidget);
+        expect(find.text('1 day'), findsNWidgets(2));
+        expect(find.text('Best in 12 months: 1 day'), findsOneWidget);
+        expect(find.text('Best 1 day'), findsOneWidget);
         final valueText = tester.widget<Text>(find.text('67%'));
         expect(valueText.style?.color, colors.ink);
         expect(valueText.style?.fontFamily, 'Archivo');
@@ -147,7 +147,7 @@ void main() {
         expect(labelText.style?.color, colors.inkSecondary);
         expect(labelText.style?.fontSize, 13);
         final detailText = tester.widget<Text>(
-          find.text('Best in 12 months: 1 days'),
+          find.text('Best in 12 months: 1 day'),
         );
         expect(detailText.style?.color, colors.inkSecondary);
         expect(detailText.style?.fontSize, 13);
@@ -170,7 +170,7 @@ void main() {
         expect(find.text('Deterministic insights'), findsNothing);
         expect(find.text('Review overdue tasks'), findsOneWidget);
         expect(
-          find.text('1 active task are past their due date.'),
+          find.text('1 active task is past its due date.'),
           findsOneWidget,
         );
         expect(find.text('Prepare approaching deadlines'), findsOneWidget);
@@ -198,13 +198,13 @@ void main() {
         expect(find.text('Task progress'), findsOneWidget);
         expect(find.text('Completed'), findsOneWidget);
         expect(
-          find.text('1 active tasks due in this period remain incomplete'),
+          find.text('1 active task due in this period remains incomplete'),
           findsOneWidget,
         );
         expect(find.text('Habit consistency'), findsNWidgets(2));
         expect(
           find.text(
-            '1 fully completed habit days. Only scheduled days count toward consistency.',
+            '1 fully completed habit day. Only scheduled days count toward consistency.',
           ),
           findsOneWidget,
         );
@@ -222,7 +222,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.byWidgetPredicate(_tooltip('2026-12-22: 1 tasks')),
+          find.byWidgetPredicate(_tooltip('2026-12-22: 1 task')),
           findsOneWidget,
         );
         expect(

@@ -86,35 +86,34 @@ class LockinSectionHeading extends StatelessWidget {
         0,
         LockinSpacing.space3,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Semantics(
                   header: true,
                   child: Text(
                     title,
                     style: typography.titleL.copyWith(color: colors.ink),
                   ),
                 ),
-                if (eyebrow != null) ...[
-                  const SizedBox(height: LockinSpacing.space1),
-                  Text(
-                    eyebrow!,
-                    style: typography.bodyS.copyWith(
-                      color: colors.inkSecondary,
-                    ),
-                  ),
-                ],
+              ),
+              if (action != null) ...[
+                const SizedBox(width: LockinSpacing.space2),
+                TextButton(onPressed: onAction, child: Text(action!)),
               ],
-            ),
+            ],
           ),
-          if (action != null) ...[
-            const SizedBox(width: LockinSpacing.space2),
-            TextButton(onPressed: onAction, child: Text(action!)),
+          if (eyebrow != null) ...[
+            const SizedBox(height: LockinSpacing.space1),
+            Text(
+              eyebrow!,
+              style: typography.bodyS.copyWith(color: colors.inkSecondary),
+            ),
           ],
         ],
       ),
@@ -243,14 +242,17 @@ ChoiceChip lockinChoiceChip({
   required String label,
   required bool selected,
   required VoidCallback onTap,
+  bool enabled = true,
+  Widget? avatar,
 }) {
   final colors = Theme.of(context).extension<LockinColors>()!;
   final typography = Theme.of(context).extension<LockinTypography>()!;
   return ChoiceChip(
     key: key,
+    avatar: avatar,
     label: Text(label),
     selected: selected,
-    onSelected: (_) => onTap(),
+    onSelected: enabled ? (_) => onTap() : null,
     showCheckmark: false,
     backgroundColor: colors.canvas,
     selectedColor: colors.ink,

@@ -18,12 +18,16 @@ import 'package:lockin/core/domain/category.dart';
 import 'package:lockin/core/domain/clock.dart';
 import 'package:lockin/core/domain/commitment.dart';
 import 'package:lockin/core/domain/enums.dart';
+import 'package:lockin/core/domain/exceptions.dart';
 import 'package:lockin/core/providers/clock_provider.dart';
 import 'package:lockin/core/providers/database_providers.dart';
 import 'package:lockin/core/providers/shared_preferences_provider.dart';
 import 'package:lockin/core/theme/app_theme.dart';
 import 'package:lockin/core/theme/lockin_colors.dart';
 import 'package:lockin/core/widgets/lockin_motion.dart';
+import 'package:lockin/features/reminders/application/reminder_providers.dart';
+import 'package:lockin/features/reminders/domain/reminder.dart';
+import 'package:lockin/features/reminders/domain/reminder_repository.dart';
 import 'package:lockin/features/tasks/application/tasks_providers.dart';
 import 'package:lockin/features/tasks/data/drift_task_repository.dart';
 import 'package:lockin/features/tasks/domain/task_item.dart';
@@ -937,6 +941,80 @@ void main() {
     expect(find.text('Focus destination'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'surfaces a reminder scheduling failure inline and keeps the form open',
+    (tester) async {
+      final env = await _createEnv();
+      final draft = await env.tasks.create(
+        title: 'Pay rent',
+        dueDate: env.today,
+      );
+      final reminders = _FakeReminderRepository(
+        commitmentId: draft.id,
+        scheduledAt: env.clock.now().add(const Duration(hours: 2)),
+        saveError: const ValidationException('Reminder schedule failed.'),
+      );
+      await _pumpTasks(
+        tester,
+        env,
+        extraOverrides: [
+          reminderRepositoryProvider.overrideWithValue(reminders),
+        ],
+      );
+
+      await tester.tap(find.text('Pay rent'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit task'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'Pay rent early');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit task'), findsOneWidget);
+      expect(
+        find.text(
+          'Task saved, but the reminder failed: Reminder schedule failed.',
+        ),
+        findsOneWidget,
+      );
+      expect(reminders.saveCalls, 1);
+      expect(
+        (await env.tasks.getById(draft.id))?.commitment.title,
+        'Pay rent early',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('shows inline time validation for a past task reminder', (
+    tester,
+  ) async {
+    final env = await _createEnv();
+    final draft = await env.tasks.create(
+      title: 'Send invoice',
+      dueDate: env.today,
+    );
+    final reminders = _FakeReminderRepository(
+      commitmentId: draft.id,
+      scheduledAt: env.clock.now().subtract(const Duration(minutes: 5)),
+    );
+    await _pumpTasks(
+      tester,
+      env,
+      extraOverrides: [reminderRepositoryProvider.overrideWithValue(reminders)],
+    );
+
+    await tester.tap(find.text('Send invoice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit task'), findsOneWidget);
+    expect(find.text('Choose a reminder time in the future.'), findsWidgets);
+    expect(reminders.saveCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Finder _rowFor(String title) =>
@@ -1088,6 +1166,63 @@ class _Destination extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Scaffold(body: Center(child: Text(label)));
+}
+
+class _FakeReminderRepository implements ReminderRepository {
+  _FakeReminderRepository({
+    required this.commitmentId,
+    required this.scheduledAt,
+    this.saveError,
+  });
+
+  final String commitmentId;
+  final DateTime scheduledAt;
+  final Exception? saveError;
+  int saveCalls = 0;
+
+  @override
+  Future<Reminder?> getForCommitment(String id) async => id == commitmentId
+      ? Reminder(
+          id: 'reminder-1',
+          commitmentId: id,
+          type: ReminderType.oneTime,
+          enabled: true,
+          scheduledAt: scheduledAt,
+        )
+      : null;
+
+  @override
+  Future<Reminder> saveTaskReminder(String taskId, DateTime scheduledAt) async {
+    saveCalls++;
+    final error = saveError;
+    if (error != null) throw error;
+    return Reminder(
+      id: 'reminder-1',
+      commitmentId: taskId,
+      type: ReminderType.oneTime,
+      enabled: true,
+      scheduledAt: scheduledAt,
+    );
+  }
+
+  @override
+  Future<void> disable(String commitmentId) async {}
+
+  @override
+  Future<bool> hasEnabledReminders() async => true;
+
+  @override
+  Future<void> refreshForCommitment(String commitmentId) async {}
+
+  @override
+  Future<void> remove(String commitmentId) async {}
+
+  @override
+  Future<void> restoreAll() async {}
+
+  @override
+  Future<Reminder> saveHabitReminder(String habitId, int hour, int minute) =>
+      throw UnimplementedError();
 }
 
 class _GatedTaskRepository implements TaskRepository {

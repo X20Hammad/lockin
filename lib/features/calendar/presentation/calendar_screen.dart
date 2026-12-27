@@ -13,6 +13,7 @@ import '../../../core/theme/lockin_dimensions.dart';
 import '../../../core/theme/lockin_layout.dart';
 import '../../../core/theme/lockin_spacing.dart';
 import '../../../core/theme/lockin_typography.dart';
+import '../../../core/utils/pluralize.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/lockin_motion.dart';
 import '../../../core/widgets/lockin_page.dart';
@@ -648,7 +649,7 @@ class _WeekDay extends ConsumerWidget {
                           ),
                           const SizedBox(height: LockinSpacing.space1),
                           Text(
-                            '$taskCount tasks · $habitCount habits',
+                            '$taskCount ${pluralize(taskCount, 'task')} · $habitCount ${pluralize(habitCount, 'habit')}',
                             style: typography.bodyS.copyWith(
                               color: colors.inkSecondary,
                             ),

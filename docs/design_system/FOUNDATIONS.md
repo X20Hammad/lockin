@@ -228,7 +228,7 @@ Charts and heatmaps use a monochrome foundation so activity reads as intensity, 
 
 | Token | Light | Dark | Meaning |
 | --- | --- | --- | --- |
-| `dataViz0` | `#EDEDE8` | `#1B1E20` | No activity / empty |
+| `dataViz0` | `#DEDED8` | `#292C2F` | No activity / empty (same value as `border`) |
 | `dataViz1` | `#D9DAD4` | `#2A2E30` | Low |
 | `dataViz2` | `#B9BBB4` | `#3D4245` | Moderate |
 | `dataViz3` | `#8B8F88` | `#6B7175` | High |
@@ -238,7 +238,7 @@ Scale validation:
 
 | Check | Light | Dark |
 | --- | --- | --- |
-| `dataViz0` on `canvas` | 1.08:1 | 1.16:1 |
+| `dataViz0` on `canvas` | 1.25:1 | 1.39:1 |
 | `dataViz4` on `canvas` | 10.15:1 | 13.55:1 |
 | `dataViz3` on `canvas` (supports the 3:1 secondary-chart threshold) | 3.04:1 | 3.93:1 |
 | Adjacent step contrast (0–1 / 1–2 / 2–3 / 3–4) | 1.20 / 1.38 / 1.70 / 3.34 | 1.22 / 1.35 / 2.06 / 3.45 |

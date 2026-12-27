@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/lockin_scroll_behavior.dart';
 import 'core/utils/notification_log.dart';
 import 'features/settings/application/theme_mode_controller.dart';
 import 'features/reminders/application/reminder_providers.dart';
@@ -110,6 +111,7 @@ class _LockinAppState extends ConsumerState<LockinApp>
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: themeMode,
+        scrollBehavior: const LockinScrollBehavior(),
         routerConfig: router,
       ),
     );

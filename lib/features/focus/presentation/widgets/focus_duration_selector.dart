@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/lockin_components.dart';
 import '../../domain/focus_timer.dart';
 
 /// Compact duration presets and custom minute input.
@@ -35,10 +36,12 @@ class FocusDurationSelector extends StatelessWidget {
         spacing: 8,
         children: [
           for (final value in focusDurationPresets)
-            ChoiceChip(
-              label: Text('$value min'),
+            lockinChoiceChip(
+              context: context,
+              label: '$value min',
               selected: minutes == value,
-              onSelected: enabled ? (_) => onSelected(value) : null,
+              enabled: enabled,
+              onTap: () => onSelected(value),
             ),
         ],
       ),
@@ -52,8 +55,9 @@ class FocusDurationSelector extends StatelessWidget {
         ),
         onFieldSubmitted: (value) {
           final parsed = int.tryParse(value);
-          if (parsed != null && parsed >= 1 && parsed <= 240)
+          if (parsed != null && parsed >= 1 && parsed <= 240) {
             onSelected(parsed);
+          }
         },
       ),
     ],

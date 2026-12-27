@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/category.dart';
 import '../../../core/providers/database_providers.dart';
+import '../../../core/widgets/lockin_components.dart';
 import '../application/categories_providers.dart';
 import 'category_editor_sheet.dart';
 
@@ -44,10 +45,11 @@ class CategoryPicker extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ChoiceChip(
-              label: const Text('No category'),
+            lockinChoiceChip(
+              context: context,
+              label: 'No category',
               selected: selectedId == null,
-              onSelected: (_) => onSelected(null),
+              onTap: () => onSelected(null),
             ),
             for (final category in categories)
               GestureDetector(
@@ -112,14 +114,15 @@ class CategoryPicker extends ConsumerWidget {
                     ),
                   ),
                 ),
-                child: ChoiceChip(
+                child: lockinChoiceChip(
+                  context: context,
                   avatar: CircleAvatar(
                     backgroundColor: Color(category.colorValue),
                     radius: 6,
                   ),
-                  label: Text(category.name),
+                  label: category.name,
                   selected: selectedId == category.id,
-                  onSelected: (_) => onSelected(category.id),
+                  onTap: () => onSelected(category.id),
                 ),
               ),
             ActionChip(

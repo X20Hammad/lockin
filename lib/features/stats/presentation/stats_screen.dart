@@ -16,6 +16,7 @@ import '../../../core/theme/lockin_dimensions.dart';
 import '../../../core/theme/lockin_layout.dart';
 import '../../../core/theme/lockin_spacing.dart';
 import '../../../core/theme/lockin_typography.dart';
+import '../../../core/utils/pluralize.dart';
 import '../../../core/widgets/lockin_components.dart';
 import '../../../core/widgets/lockin_motion.dart';
 import '../../../core/widgets/lockin_page.dart';
@@ -128,7 +129,7 @@ class StatsScreen extends ConsumerWidget {
                 label: 'Completed',
                 value: '${snapshot.tasksCompleted}',
                 detail:
-                    '${snapshot.tasksIncomplete} active tasks due in this period remain incomplete',
+                    '${snapshot.tasksIncomplete} active ${pluralize(snapshot.tasksIncomplete, 'task')} due in this period ${snapshot.tasksIncomplete == 1 ? 'remains' : 'remain'} incomplete',
               ),
             ),
             _Trend(snapshot: snapshot, habits: false),
@@ -138,7 +139,7 @@ class StatsScreen extends ConsumerWidget {
                 label: 'Habit consistency',
                 value: '${snapshot.habitConsistency.toStringAsFixed(0)}%',
                 detail:
-                    '${snapshot.habitsCompleted} fully completed habit days. Only scheduled days count toward consistency.',
+                    '${snapshot.habitsCompleted} fully completed habit ${pluralize(snapshot.habitsCompleted, 'day')}. Only scheduled days count toward consistency.',
               ),
             ),
             _Trend(snapshot: snapshot, habits: true),
@@ -276,8 +277,10 @@ class _OverviewGrid extends StatelessWidget {
       ),
       _MetricData(
         label: 'Habit streak',
-        value: '${snapshot.bestHabitCurrentStreak} days',
-        detail: 'Best ${snapshot.bestHabitStreak} days',
+        value:
+            '${snapshot.bestHabitCurrentStreak} ${pluralize(snapshot.bestHabitCurrentStreak, 'day')}',
+        detail:
+            'Best ${snapshot.bestHabitStreak} ${pluralize(snapshot.bestHabitStreak, 'day')}',
       ),
       _MetricData(
         label: 'Task completion',
@@ -429,7 +432,7 @@ class _GamificationMetadata extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Level $level · $totalXp XP earned · $unlocked achievements unlocked',
+          'Level $level · $totalXp XP earned · $unlocked ${pluralize(unlocked, 'achievement')} unlocked',
           style: typography.bodyS.copyWith(color: colors.inkSecondary),
         ),
         const SizedBox(height: LockinSpacing.space2),
@@ -503,11 +506,12 @@ class _FocusInsight extends StatelessWidget {
     ];
     final labels = [for (final date in dates) _weekday(date)];
     final tooltips = [
-      for (final minutes in dailyMinutes) '$minutes focus minutes',
+      for (final minutes in dailyMinutes)
+        '$minutes ${pluralize(minutes, 'focus minute')}',
     ];
     final semanticLabels = [
       for (var index = 0; index < 7; index++)
-        '${dates[index].format()}, ${dailyMinutes[index]} focus minutes',
+        '${dates[index].format()}, ${dailyMinutes[index]} ${pluralize(dailyMinutes[index], 'focus minute')}',
     ];
     final total = dailyMinutes.fold<int>(0, (sum, value) => sum + value);
     return Center(
@@ -573,7 +577,7 @@ class _ObservationSection extends StatelessWidget {
       observations.add((
         Icons.warning_amber_outlined,
         'Review overdue tasks',
-        '$overdue active task${overdue == 1 ? '' : 's'} are past their due date.',
+        '$overdue active ${pluralize(overdue, 'task')} ${overdue == 1 ? 'is' : 'are'} past ${overdue == 1 ? 'its' : 'their'} due date.',
         colors.danger,
       ));
     }
@@ -581,7 +585,7 @@ class _ObservationSection extends StatelessWidget {
       observations.add((
         Icons.schedule_outlined,
         'Prepare approaching deadlines',
-        '$approaching task${approaching == 1 ? '' : 's'} are due within the next 7 days.',
+        '$approaching ${pluralize(approaching, 'task')} ${approaching == 1 ? 'is' : 'are'} due within the next 7 days.',
         colors.warning,
       ));
     }
@@ -681,19 +685,18 @@ class _Trend extends StatelessWidget {
       for (final day in snapshot.dailyTrend) habits ? day.habits : day.tasks,
     ];
     final labels = [for (final day in snapshot.dailyTrend) _weekday(day.date)];
-    final unit = habits ? 'habit days' : 'tasks';
     final tooltips = [
       for (var index = 0; index < snapshot.dailyTrend.length; index++)
-        '${snapshot.dailyTrend[index].date.format()}: ${values[index]} $unit',
+        '${snapshot.dailyTrend[index].date.format()}: ${values[index]} ${habits ? pluralize(values[index], 'habit day') : pluralize(values[index], 'task')}',
     ];
     final semanticLabels = [
       for (var index = 0; index < snapshot.dailyTrend.length; index++)
-        '${snapshot.dailyTrend[index].date.format()}, ${values[index]} $unit',
+        '${snapshot.dailyTrend[index].date.format()}, ${values[index]} ${habits ? pluralize(values[index], 'habit day') : pluralize(values[index], 'task')}',
     ];
     final total = values.fold<int>(0, (sum, value) => sum + value);
     final summary = habits
-        ? 'Completed habit days over the last ${values.length} days: $total total.'
-        : 'Task completions over the last ${values.length} days: $total total.';
+        ? 'Completed habit days over the last ${values.length} ${pluralize(values.length, 'day')}: $total total.'
+        : 'Task completions over the last ${values.length} ${pluralize(values.length, 'day')}: $total total.';
     return _BarChart(
       values: values,
       labels: labels,
@@ -1181,4 +1184,5 @@ int _heatLevel(int count) {
 String _weekday(CalendarDate date) =>
     const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][date.weekday - 1];
 
-String _streakLength(int days) => days >= 365 ? '365+ days' : '$days days';
+String _streakLength(int days) =>
+    days >= 365 ? '365+ days' : '$days ${pluralize(days, 'day')}';

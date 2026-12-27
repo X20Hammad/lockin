@@ -23,6 +23,7 @@ import '../../../core/widgets/lockin_motion.dart';
 import '../../../core/widgets/lockin_page.dart';
 import '../../categories/presentation/category_picker.dart';
 import '../../reminders/application/reminder_providers.dart';
+import '../../reminders/domain/reminder_time.dart';
 import '../application/task_form_controller.dart';
 import '../application/tasks_providers.dart';
 import '../domain/task_item.dart';
@@ -42,7 +43,8 @@ class TaskFormScreen extends ConsumerStatefulWidget {
   ConsumerState<TaskFormScreen> createState() => _TaskFormScreenState();
 }
 
-class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
+class _TaskFormScreenState extends ConsumerState<TaskFormScreen>
+    with WidgetsBindingObserver {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _title;
   late final TextEditingController _notes;
@@ -57,7 +59,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   bool _loaded = false;
   TaskItem? _item;
   bool _reminderEnabled = false;
+  bool _notificationsEnabled = true;
+  bool _pendingReminderAfterSettings = false;
   DateTime? _reminderAt;
+  String? _savedTaskId;
   String _persistedTitle = '';
   String _persistedNotes = '';
 
@@ -79,12 +84,49 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _title = TextEditingController()..addListener(_markDirty);
     _notes = TextEditingController()..addListener(_markDirty);
     _due = widget.initialDueDate;
     _loaded = widget.taskId == null;
     if (widget.taskId != null)
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refreshNotificationPermission(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshNotificationPermission();
+    }
+  }
+
+  Future<void> _refreshNotificationPermission() async {
+    bool allowed;
+    try {
+      allowed = await ref
+          .read(localNotificationServiceProvider)
+          .areNotificationsEnabled();
+    } catch (_) {
+      allowed = true;
+    }
+    if (!mounted) return;
+    final recovered = _pendingReminderAfterSettings && allowed;
+    setState(() {
+      _notificationsEnabled = allowed;
+      if (recovered) {
+        _pendingReminderAfterSettings = false;
+        _reminderEnabled = true;
+        final now = ref.read(clockProvider).now().toLocal();
+        final suggestion = _due == null
+            ? now.add(const Duration(hours: 1))
+            : DateTime(_due!.year, _due!.month, _due!.day, 9);
+        _reminderAt ??= suggestion;
+        _dirty = true;
+      }
+    });
   }
 
   void _markDirty() {
@@ -136,6 +178,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _title.dispose();
     _notes.dispose();
     super.dispose();
@@ -179,11 +222,13 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       setState(() => _error = 'Add a task title before saving.');
       return;
     }
-    if (_reminderEnabled &&
-        _reminderAt != null &&
-        !_reminderAt!.isAfter(ref.read(clockProvider).now())) {
-      setState(() => _error = 'Choose a reminder time in the future.');
-      return;
+    final now = ref.read(clockProvider).now();
+    if (_reminderEnabled && _reminderAt != null) {
+      final timeError = validateTaskReminderTime(_reminderAt, now);
+      if (timeError != null) {
+        setState(() => _error = timeError);
+        return;
+      }
     }
     setState(() {
       _saving = true;
@@ -193,7 +238,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       final taskId = await ref
           .read(taskFormControllerProvider.notifier)
           .save(
-            id: widget.taskId,
+            id: widget.taskId ?? _savedTaskId,
             title: _title.text,
             notes: _notes.text,
             dueDate: _due,
@@ -202,6 +247,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             plannedStartMinutes: _plannedStartMinutes,
             plannedDurationMinutes: _plannedDurationMinutes,
           );
+      _savedTaskId = taskId;
       try {
         final reminders = ref.read(reminderRepositoryProvider);
         if (_reminderEnabled && _reminderAt != null) {
@@ -211,16 +257,14 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
         }
       } on Exception catch (error) {
         NotificationLog.error('Task reminder scheduling failed: $error');
-        if (mounted)
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                error is ValidationException
-                    ? 'Task saved, but the reminder failed: ${error.message}'
-                    : 'Task saved, but its reminder could not be scheduled.',
-              ),
-            ),
+        if (mounted) {
+          setState(
+            () => _error = error is ValidationException
+                ? 'Task saved, but the reminder failed: ${error.message}'
+                : 'Task saved, but its reminder could not be scheduled. Try saving again.',
           );
+        }
+        return;
       }
       if (mounted) {
         lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.medium);
@@ -277,18 +321,12 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       granted = false;
     }
     if (!granted) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Notifications are off, so this reminder cannot be delivered.',
-            ),
-            action: SnackBarAction(
-              label: 'Open settings',
-              onPressed: notifications.openNotificationSettings,
-            ),
-          ),
-        );
+      if (mounted) {
+        setState(() {
+          _notificationsEnabled = false;
+          _pendingReminderAfterSettings = true;
+        });
+      }
       return;
     }
     final now = ref.read(clockProvider).now().toLocal();
@@ -296,10 +334,18 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
         ? now.add(const Duration(hours: 1))
         : DateTime(_due!.year, _due!.month, _due!.day, 9);
     setState(() {
+      _notificationsEnabled = true;
+      _pendingReminderAfterSettings = false;
       _reminderEnabled = true;
       _reminderAt ??= suggestion;
       _dirty = true;
     });
+  }
+
+  Future<void> _openNotificationSettings() async {
+    lockinHaptic(enabled: _hapticsEnabled, kind: LockinHapticKind.light);
+    if (!_reminderEnabled) _pendingReminderAfterSettings = true;
+    await ref.read(localNotificationServiceProvider).openNotificationSettings();
   }
 
   void _changeDue(CalendarDate? date) {
@@ -595,6 +641,9 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     final stacked =
         MediaQuery.sizeOf(context).width < 420 ||
         MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    final timeError = _reminderEnabled && _reminderAt != null
+        ? validateTaskReminderTime(_reminderAt, ref.read(clockProvider).now())
+        : null;
 
     final startField = DropdownButtonFormField<int?>(
       initialValue: _plannedStartMinutes,
@@ -798,6 +847,40 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
               value: _reminderEnabled,
               onChanged: _saving ? null : _setReminderEnabled,
             ),
+            if (!_notificationsEnabled) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: LockinSpacing.space2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.notifications_off_outlined,
+                      size: LockinDimensions.iconControl,
+                      color: colors.danger,
+                    ),
+                    const SizedBox(width: LockinSpacing.space2),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Notifications are off, so this reminder cannot be delivered.',
+                            style: typography.bodyS.copyWith(color: colors.ink),
+                          ),
+                          TextButton(
+                            key: const ValueKey<String>(
+                              'task-reminder-open-settings',
+                            ),
+                            onPressed: _openNotificationSettings,
+                            child: const Text('Open settings'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (_reminderEnabled && _reminderAt != null) ...[
               Text(
                 'The reminder date follows changes to the task due date. Adjust it here if needed.',
@@ -828,6 +911,15 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   ),
                 ],
               ),
+              if (timeError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: LockinSpacing.space2),
+                  child: Text(
+                    timeError,
+                    key: const ValueKey<String>('task-reminder-time-error'),
+                    style: typography.bodyS.copyWith(color: colors.danger),
+                  ),
+                ),
               if (_due != null &&
                   (_reminderAt!.year != _due!.year ||
                       _reminderAt!.month != _due!.month ||
