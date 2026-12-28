@@ -400,7 +400,8 @@ void main() {
         );
         expect(
           _renderedTextColor(tester, find.text('48')),
-          timeTheme.hourMinuteTextColor,
+          (timeTheme.hourMinuteTextColor as WidgetStateColor?)?.resolve({}) ??
+              timeTheme.hourMinuteTextColor,
         );
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();

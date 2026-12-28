@@ -17,15 +17,57 @@ import '../../../core/theme/lockin_typography.dart';
 import '../../../core/widgets/lockin_motion.dart';
 import '../../../core/widgets/lockin_page.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../reminders/application/reminder_providers.dart';
 import '../application/theme_mode_controller.dart';
 import 'widgets/settings_row.dart';
 
 /// Settings screen providing configuration for appearance and application details.
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with WidgetsBindingObserver {
+  bool? _notificationsEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshNotificationStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshNotificationStatus();
+    }
+  }
+
+  Future<void> _refreshNotificationStatus() async {
+    try {
+      final enabled = await ref
+          .read(localNotificationServiceProvider)
+          .areNotificationsEnabled();
+      if (mounted && _notificationsEnabled != enabled) {
+        setState(() => _notificationsEnabled = enabled);
+      }
+    } catch (_) {
+      // Leave status unknown if notification service is unavailable in tests.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<LockinColors>()!;
     final currentThemeMode = ref.watch(themeModeControllerProvider);
     final auth = ref.watch(authControllerProvider);
@@ -257,6 +299,35 @@ class SettingsScreen extends ConsumerWidget {
                             .setReduceMotion(enabled);
                       },
               ),
+              if (_notificationsEnabled != null) ...[
+                const SettingsDivider(hasLeadingIcon: true),
+                SettingsRow(
+                  key: const ValueKey<String>('settings-row-notifications'),
+                  icon: _notificationsEnabled!
+                      ? Icons.notifications_outlined
+                      : Icons.notifications_off_outlined,
+                  title: _notificationsEnabled!
+                      ? 'Notifications are on'
+                      : 'Notifications are off',
+                  subtitle: _notificationsEnabled!
+                      ? 'Reminders can appear at scheduled times.'
+                      : 'Turn on notifications so reminders can appear.',
+                  trailing: _notificationsEnabled!
+                      ? null
+                      : TextButton(
+                          onPressed: () {
+                            lockinHaptic(
+                              enabled: haptics,
+                              kind: LockinHapticKind.selection,
+                            );
+                            ref
+                                .read(localNotificationServiceProvider)
+                                .openNotificationSettings();
+                          },
+                          child: const Text('Open settings'),
+                        ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: LockinSpacing.space8),

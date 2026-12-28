@@ -484,10 +484,6 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
               ],
               onSelected: (value) => _destructiveAction(value == 'archive'),
             ),
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Save'),
-          ),
         ],
         body: _buildForm(context, today, streak),
       ),
@@ -718,14 +714,34 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
               },
             ),
             const SizedBox(height: LockinSpacing.space8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Habit reminder'),
-              subtitle: Text(
-                'Remind me at ${_reminderTime.format(context)} on scheduled days.',
-              ),
-              value: _reminderEnabled,
-              onChanged: _saving ? null : _setReminderEnabled,
+            const LockinFormSectionLabel('Reminder'),
+            const SizedBox(height: LockinSpacing.space3),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Habit reminder',
+                        style: typography.bodyL.copyWith(color: colors.ink),
+                      ),
+                      const SizedBox(height: LockinSpacing.space1),
+                      Text(
+                        'Remind me at ${_reminderTime.format(context)} on scheduled days.',
+                        style: typography.bodyS.copyWith(
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space2),
+                Switch.adaptive(
+                  value: _reminderEnabled,
+                  onChanged: _saving ? null : _setReminderEnabled,
+                ),
+              ],
             ),
             if (_reminderEnabled) ...[
               const SizedBox(height: LockinSpacing.space2),

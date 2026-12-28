@@ -89,13 +89,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey<String>('task-filter-category-all')),
+        find.byKey(const ValueKey<String>('task-filter-category-button')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(ValueKey<String>('task-filter-category-${work.id}')),
-        findsOneWidget,
-      );
+      expect(find.text('Category: All'), findsOneWidget);
       final openChip = tester.widget<ChoiceChip>(
         find.byKey(const ValueKey<String>('task-filter-open')),
       );
@@ -215,15 +212,25 @@ void main() {
 
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(ValueKey<String>('task-filter-category-${work.id}')),
     );
+    await tester.pumpAndSettle();
     expect(find.text('Alpha task'), findsOneWidget);
     expect(find.text('Beta task'), findsNothing);
     expect(find.text('Gamma task'), findsNothing);
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(const ValueKey<String>('task-filter-category-all')),
     );
+    await tester.pumpAndSettle();
     expect(find.text('Beta task'), findsOneWidget);
 
     await _tapVisible(
@@ -306,8 +313,13 @@ void main() {
     );
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(ValueKey<String>('task-filter-category-${work.id}')),
     );
+    await tester.pumpAndSettle();
     expect(find.text('No tasks match these filters'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Clear filters'));
     await tester.pumpAndSettle();
@@ -320,14 +332,7 @@ void main() {
           .selected,
       isTrue,
     );
-    expect(
-      tester
-          .widget<ChoiceChip>(
-            find.byKey(const ValueKey<String>('task-filter-category-all')),
-          )
-          .selected,
-      isTrue,
-    );
+    expect(find.text('Category: All'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -835,8 +840,13 @@ void main() {
     );
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(ValueKey<String>('task-filter-category-${work.id}')),
     );
+    await tester.pumpAndSettle();
     await _chooseSort(tester, 'Priority');
     await _tapVisible(tester, find.byType(Checkbox));
     await tester.tap(find.byTooltip('New task'));
@@ -849,8 +859,13 @@ void main() {
     expect(find.text('Quiet task'), findsNothing);
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(const ValueKey<String>('task-filter-category-all')),
     );
+    await tester.pumpAndSettle();
     await _tapVisible(
       tester,
       find.byKey(const ValueKey<String>('task-filter-open')),
@@ -887,14 +902,24 @@ void main() {
 
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(ValueKey<String>('task-filter-category-${work.id}')),
     );
+    await tester.pumpAndSettle();
     expect(calls, hasLength(2));
     expect(calls.last, 'HapticFeedbackType.selectionClick');
     await _tapVisible(
       tester,
+      find.byKey(const ValueKey<String>('task-filter-category-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
       find.byKey(const ValueKey<String>('task-filter-category-all')),
     );
+    await tester.pumpAndSettle();
     expect(calls, hasLength(3));
 
     await tester.tap(find.byTooltip('Sort tasks'));
@@ -968,7 +993,7 @@ void main() {
       expect(find.text('Edit task'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField), 'Pay rent early');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save').last);
+      await _tapVisible(tester, find.text('Save task'));
       await tester.pumpAndSettle();
 
       expect(find.text('Edit task'), findsOneWidget);
@@ -1007,7 +1032,7 @@ void main() {
 
     await tester.tap(find.text('Send invoice'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save').last);
+    await _tapVisible(tester, find.text('Save task'));
     await tester.pumpAndSettle();
 
     expect(find.text('Edit task'), findsOneWidget);

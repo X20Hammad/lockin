@@ -420,7 +420,7 @@ void main() {
       expect(appBarTitle.style?.fontFamily, 'Archivo');
       expect(appBarTitle.style?.fontSize, 16);
       expect(find.text('2026-12-22'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Save'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Save habit'), findsOneWidget);
 
       await _tapVisible(
         tester,

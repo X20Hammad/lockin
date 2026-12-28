@@ -67,17 +67,6 @@ class _LockinAppState extends ConsumerState<LockinApp>
     NotificationLog.warn(
       'Reminders are enabled but notifications are blocked by the system.',
     );
-    _messengerKey.currentState?.showSnackBar(
-      SnackBar(
-        content: const Text(
-          'Notifications are turned off, so your reminders cannot appear.',
-        ),
-        action: SnackBarAction(
-          label: 'Open settings',
-          onPressed: notifications.openNotificationSettings,
-        ),
-      ),
-    );
   }
 
   @override

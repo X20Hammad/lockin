@@ -187,10 +187,7 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
       surfaceTintColor: transparent,
       elevation: 0,
       barrierColor: colors.scrim,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.border),
-      ),
+      shape: controlShape.copyWith(side: BorderSide(color: colors.border)),
       titleTextStyle: typography.titleL.copyWith(color: colors.ink),
       contentTextStyle: typography.bodyM.copyWith(color: colors.inkSecondary),
     ),
@@ -203,7 +200,7 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
       modalElevation: 0,
       dragHandleColor: colors.borderStrong,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -344,10 +341,8 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
       surfaceTintColor: transparent,
       elevation: 0,
       shadowColor: transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.border),
-      ),
+      shape: controlShape.copyWith(side: BorderSide(color: colors.border)),
+      dayShape: WidgetStatePropertyAll<OutlinedBorder?>(controlShape),
       headerBackgroundColor: colors.surfaceElevated,
       headerForegroundColor: colors.ink,
       headerHeadlineStyle: typography.titleL.copyWith(color: colors.ink),
@@ -408,22 +403,32 @@ ThemeData buildLockinTheme(Brightness brightness, LockinColors colors) {
     timePickerTheme: TimePickerThemeData(
       backgroundColor: colors.surfaceElevated,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.border),
-      ),
+      shape: controlShape.copyWith(side: BorderSide(color: colors.border)),
       helpTextStyle: typography.bodyS.copyWith(color: colors.inkSecondary),
-      hourMinuteColor: colors.surfaceMuted,
-      hourMinuteTextColor: colors.ink,
+      hourMinuteColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected))
+          return colors.surfaceSelected;
+        return colors.surfaceMuted;
+      }),
+      hourMinuteTextColor: WidgetStateColor.resolveWith((_) => colors.ink),
       hourMinuteTextStyle: typography.displayM.copyWith(color: colors.ink),
       hourMinuteShape: controlShape,
       dialBackgroundColor: colors.surfaceMuted,
       dialHandColor: colors.ink,
-      dialTextColor: colors.ink,
+      dialTextColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return colors.onPrimary;
+        return colors.ink;
+      }),
       dialTextStyle: typography.bodyL.copyWith(color: colors.ink),
       entryModeIconColor: colors.ink,
-      dayPeriodColor: colors.surfaceMuted,
-      dayPeriodTextColor: colors.ink,
+      dayPeriodColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return colors.ink;
+        return colors.surfaceMuted;
+      }),
+      dayPeriodTextColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return colors.onPrimary;
+        return colors.ink;
+      }),
       dayPeriodTextStyle: typography.labelM.copyWith(color: colors.ink),
       dayPeriodBorderSide: BorderSide(color: colors.borderInteractive),
       dayPeriodShape: controlShape,

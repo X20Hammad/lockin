@@ -621,10 +621,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen>
                 }
               },
             ),
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Save'),
-          ),
+          const SizedBox(width: 0),
         ],
         body: _buildForm(context, today),
       ),
@@ -836,16 +833,36 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen>
               },
             ),
             const SizedBox(height: LockinSpacing.space8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Task reminder'),
-              subtitle: Text(
-                _reminderEnabled && _reminderAt != null
-                    ? 'Remind me on ${MaterialLocalizations.of(context).formatMediumDate(_reminderAt!)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_reminderAt!))}'
-                    : 'Get one local notification for this task.',
-              ),
-              value: _reminderEnabled,
-              onChanged: _saving ? null : _setReminderEnabled,
+            const LockinFormSectionLabel('Reminder'),
+            const SizedBox(height: LockinSpacing.space3),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Task reminder',
+                        style: typography.bodyL.copyWith(color: colors.ink),
+                      ),
+                      const SizedBox(height: LockinSpacing.space1),
+                      Text(
+                        _reminderEnabled && _reminderAt != null
+                            ? 'Remind me on ${MaterialLocalizations.of(context).formatMediumDate(_reminderAt!)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_reminderAt!))}'
+                            : 'Get one local notification for this task.',
+                        style: typography.bodyS.copyWith(
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: LockinSpacing.space2),
+                Switch.adaptive(
+                  value: _reminderEnabled,
+                  onChanged: _saving ? null : _setReminderEnabled,
+                ),
+              ],
             ),
             if (!_notificationsEnabled) ...[
               Padding(
@@ -883,7 +900,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen>
             ],
             if (_reminderEnabled && _reminderAt != null) ...[
               Text(
-                'The reminder date follows changes to the task due date. Adjust it here if needed.',
+                'Follows the due date unless you change it.',
                 style: typography.bodyS.copyWith(color: colors.inkSecondary),
               ),
               const SizedBox(height: LockinSpacing.space2),
@@ -900,9 +917,13 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen>
                     ),
                     label: const Text('Reminder date'),
                   ),
-                  OutlinedButton(
+                  OutlinedButton.icon(
                     onPressed: _pickReminderTime,
-                    child: const Text('Time'),
+                    icon: const Icon(
+                      Icons.schedule,
+                      size: LockinDimensions.iconControl,
+                    ),
+                    label: const Text('Time'),
                   ),
                   IconButton(
                     tooltip: 'Remove reminder',

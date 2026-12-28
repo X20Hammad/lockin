@@ -1,4 +1,4 @@
-﻿// Quiet Ledger task list with a single filter lane, grouped due dates, and task actions.
+// Quiet Ledger task list with a single filter lane, grouped due dates, and task actions.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -324,24 +324,82 @@ class _TaskFilterBar extends StatelessWidget {
       Container(width: 1, height: 24, color: colors.border),
       gap: LockinSpacing.space2,
     );
+    final selectedCategory = categories
+        .where((category) => category.id == query.categoryId)
+        .firstOrNull;
+    final categoryLabel = selectedCategory == null
+        ? 'Category: All'
+        : 'Category: ${selectedCategory.name}';
+
     add(
-      chip(
-        key: const ValueKey('task-filter-category-all'),
-        label: 'All categories',
-        selected: query.categoryId == null,
-        onTap: () => onCategory(null),
+      PopupMenuButton<String>(
+        key: const ValueKey('task-filter-category-button'),
+        tooltip: 'Filter by category',
+        initialValue: query.categoryId ?? '',
+        onSelected: (value) => onCategory(value.isEmpty ? null : value),
+        itemBuilder: (context) => [
+          PopupMenuItem<String>(
+            key: const ValueKey('task-filter-category-all'),
+            value: '',
+            child: Row(
+              children: [
+                if (query.categoryId == null)
+                  const Icon(Icons.check, size: LockinDimensions.iconControl)
+                else
+                  const SizedBox(width: LockinDimensions.iconControl),
+                const SizedBox(width: LockinSpacing.space2),
+                const Text('All categories'),
+              ],
+            ),
+          ),
+          for (final category in categories)
+            PopupMenuItem<String>(
+              key: ValueKey('task-filter-category-${category.id}'),
+              value: category.id,
+              child: Row(
+                children: [
+                  if (query.categoryId == category.id)
+                    const Icon(Icons.check, size: LockinDimensions.iconControl)
+                  else
+                    const SizedBox(width: LockinDimensions.iconControl),
+                  const SizedBox(width: LockinSpacing.space2),
+                  Flexible(child: Text(category.name)),
+                ],
+              ),
+            ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: LockinDimensions.touchTarget,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: LockinSpacing.space3,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colors.borderInteractive),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  categoryLabel,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: colors.ink),
+                ),
+                const SizedBox(width: LockinSpacing.space1),
+                Icon(
+                  Icons.arrow_drop_down,
+                  size: LockinDimensions.iconControl,
+                  color: colors.inkSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
-    for (final category in categories) {
-      add(
-        chip(
-          key: ValueKey('task-filter-category-${category.id}'),
-          label: category.name,
-          selected: query.categoryId == category.id,
-          onTap: () => onCategory(category.id),
-        ),
-      );
-    }
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
